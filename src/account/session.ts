@@ -1,5 +1,6 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { setAccessTokenProvider } from '../ai/client'
+import { fetchIsAdmin } from '../admin/adminApi'
 import { clearAccountData, saveAccount, storeVerifiedSubscription } from './subscription'
 
 export const MSG_BAD_LOGIN = 'Email ou mot de passe incorrect'
@@ -49,6 +50,8 @@ export async function signIn(email: string, password: string): Promise<string | 
     }
     await saveAccount({ userId: data?.user?.id ?? '', email: data?.user?.email ?? email.trim() })
     if ((await refreshSubscription()) === 'no-cyber') {
+      // Un administrateur sans cyber (Guy) garde sa session : il passe par l'espace Administration.
+      if (await fetchIsAdmin()) return null
       await signOut()
       return MSG_NO_CYBER
     }
@@ -82,7 +85,11 @@ export async function refreshSubscription(): Promise<'ok' | 'offline' | 'no-cybe
     const { data: today, error: e0 } = await sb.rpc('server_today')
     if (e0 && isAuthRefusal(e0)) return 'auth'
     if (e0 || typeof today !== 'string') return 'offline'
-    const { data: cyber, error } = await sb.from('cybers').select('id, name, daily_ai_limit').limit(1).maybeSingle()
+    // Un admin voit tous les cybers (RLS) : on se limite à celui dont l'utilisateur est propriétaire.
+    const uid = (await getSession())?.user.id
+    let q = sb.from('cybers').select('id, name, daily_ai_limit')
+    if (uid) q = q.eq('owner_user_id', uid)
+    const { data: cyber, error } = await q.limit(1).maybeSingle()
     if (error) return 'offline'
     if (!cyber) return 'no-cyber'
     const { data: sub, error: e2 } = await sb.from('subscriptions').select('paid_until').eq('cyber_id', cyber.id).maybeSingle()

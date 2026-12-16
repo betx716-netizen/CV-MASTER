@@ -34,10 +34,13 @@ export function UsageBadge() {
 
 /** Compteur IA + déconnexion, affichés dans l'en-tête de chaque écran. */
 export function AccountBar() {
-  const { logout } = useAccount()
+  const { logout, isAdmin } = useAccount()
   return (
     <span className="no-print flex items-center gap-2">
       <UsageBadge />
+      {isAdmin && (
+        <a href="#/admin" className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Administration</a>
+      )}
       <button type="button" onClick={logout} className="rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">
         Se déconnecter
       </button>

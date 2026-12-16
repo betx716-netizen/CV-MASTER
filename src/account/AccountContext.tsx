@@ -4,6 +4,7 @@ import { getSession, MSG_NO_CYBER, MSG_SESSION_EXPIRED, refreshSubscription, sig
 import { getAccount, getSubscription, onSubscriptionChange, saveAccount, type SubscriptionMeta } from './subscription'
 import { db } from '../store/db'
 import { LoginPage } from './LoginPage'
+import { fetchIsAdmin } from '../admin/adminApi'
 
 export const MSG_EXPIRED_BANNER = 'Abonnement expiré — contactez votre fournisseur pour le renouveler'
 export const MSG_UNVERIFIED_BANNER = "Connexion requise pour vérifier l'abonnement"
@@ -17,10 +18,12 @@ type Account = {
   /** Raison affichable quand l'IA est coupée par l'abonnement. */
   aiOffReason: string | null
   subscription: SubscriptionMeta | null
+  /** Compte administrateur (Guy) : donne accès à l'espace Administration. Faux hors ligne. */
+  isAdmin: boolean
   logout: () => void
 }
 
-const AccountContext = createContext<Account>({ status: 'unknown', aiEnabled: true, aiOffReason: null, subscription: null, logout: () => {} })
+const AccountContext = createContext<Account>({ status: 'unknown', aiEnabled: true, aiOffReason: null, subscription: null, isAdmin: false, logout: () => {} })
 export const useAccount = (): Account => useContext(AccountContext)
 
 /** Garde d'accès : connexion requise, bannières d'abonnement, drapeau « IA autorisée ». */
@@ -31,6 +34,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   /** Vérification serveur réussie pendant cette session de l'appli. */
   const [verified, setVerified] = useState(false)
   const [noCyber, setNoCyber] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
 
@@ -51,6 +55,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       return
     }
     setSub(await getSubscription())
+    if (r === 'ok' || r === 'no-cyber') setIsAdmin(await fetchIsAdmin())
   }, [])
 
   useEffect(() => {
@@ -91,6 +96,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setLoggedIn(false)
       setVerified(false)
       setNoCyber(false)
+      setIsAdmin(false)
       setSub(null)
     })
   }, [])
@@ -103,12 +109,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (verified && status === 'grace' && sub.paidUntil < sub.lastServerDate) status = 'expired'
     }
     const aiOffReason = noCyber ? MSG_NO_CYBER : status === 'expired' ? MSG_EXPIRED_BANNER : status === 'unknown' ? MSG_UNVERIFIED_BANNER : null
-    return { status, aiEnabled: aiOffReason === null, aiOffReason, subscription: sub, logout }
-  }, [sub, now, verified, noCyber, logout])
+    return { status, aiEnabled: aiOffReason === null, aiOffReason, subscription: sub, isAdmin, logout }
+  }, [sub, now, verified, noCyber, isAdmin, logout])
 
   if (!ready) return <p className="p-8 text-slate-500">Chargement…</p>
   if (!loggedIn) {
-    return <LoginPage notice={notice} onLoggedIn={() => { setLoggedIn(true); setVerified(true); void getSubscription().then(setSub) }} />
+    return <LoginPage notice={notice} onLoggedIn={() => { setLoggedIn(true); setVerified(true); void fetchIsAdmin().then(setIsAdmin); void getSubscription().then(setSub) }} />
   }
 
   return (

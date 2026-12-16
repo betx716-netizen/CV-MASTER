@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AccountProvider, useAccount } from './account/AccountContext'
 import { ClientsPage } from './app/ClientsPage'
 import { Editor } from './editor/Editor'
@@ -6,6 +6,7 @@ import { Interview, type RephraseReply } from './interview/Interview'
 import { runAi } from './ai/client'
 import { AiNotices } from './ai/AiNotices'
 import { ImportPanel } from './import/ImportPanel'
+import { AdminPage } from './admin/AdminPage'
 
 /** « Rendre pro » de l'entretien : appelle l'IA et traduit l'issue pour l'écran. */
 async function rephraseForInterview(text: string, cvId: string): Promise<RephraseReply> {
@@ -31,6 +32,12 @@ export default function App() {
 
 function Screens() {
   const { aiEnabled, aiOffReason } = useAccount()
+  const [admin, setAdmin] = useState(() => window.location.hash === '#/admin')
+  useEffect(() => {
+    const onHash = () => setAdmin(window.location.hash === '#/admin')
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
   const [cvId, setCvId] = useState<string | null>(null)
   const [guided, setGuided] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -45,7 +52,8 @@ function Screens() {
     setCvId(id)
   }
   let screen
-  if (!cvId) screen = <ClientsPage onOpenCv={setCvId} />
+  if (admin) screen = <AdminPage onBack={() => { window.location.hash = '' }} />
+  else if (!cvId) screen = <ClientsPage onOpenCv={setCvId} />
   else if (importing)
     screen = (
       <ImportPanel
