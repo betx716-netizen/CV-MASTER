@@ -70,15 +70,73 @@ export function isNo(raw: string): boolean {
   return /^(non|no|n)\b/i.test(raw.trim())
 }
 
+/** Première année plausible (1950 à cette année) trouvée n'importe où dans la réponse. */
+export function parseYear(raw: string): string | null {
+  const max = new Date().getFullYear()
+  for (const m of raw.matchAll(/\b(19|20)\d{2}\b/g)) {
+    const y = Number(m[0])
+    if (y >= 1950 && y <= max) return m[0]
+  }
+  return null
+}
+
+const STILL_THERE = /^\s*(oui|toujours|encore|yes)\b/i
+export const YEAR_HINT = 'Indique une année, ex. 2021'
+
+/** Message d'aide si la réponse n'est pas utilisable pour cette question, sinon null. Une réponse vide se passe. */
+export function checkAnswer(q: Question, raw: string): string | null {
+  if (!raw.trim()) return null
+  switch (q.field) {
+    case 'experience.start':
+    case 'education.year':
+      return parseYear(raw) ? null : YEAR_HINT
+    case 'experience.end':
+      return STILL_THERE.test(raw) || parseYear(raw) ? null : YEAR_HINT
+    default:
+      return null
+  }
+}
+
+/** Ajoute les nouvelles valeurs à la liste existante, sans doublon (casse ignorée). */
+function mergeUnique<T>(existing: T[], added: T[], key: (t: T) => string): T[] {
+  const seen = new Set(existing.map((t) => key(t).toLowerCase()))
+  const out = [...existing]
+  for (const t of added) {
+    const k = key(t).toLowerCase()
+    if (!seen.has(k)) {
+      seen.add(k)
+      out.push(t)
+    }
+  }
+  return out
+}
+
 const splitList = (raw: string, sep: RegExp = /[,;\n]/) =>
   raw
     .split(sep)
     .map((s) => s.trim())
     .filter(Boolean)
 
+/** Découpe sur , ; et retours à la ligne, sauf dans des parenthèses : « Anglais (courant, B2), Français ». */
+function splitOutsideParens(raw: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let cur = ''
+  for (const ch of raw) {
+    if (ch === '(') depth++
+    else if (ch === ')') depth = Math.max(0, depth - 1)
+    if (depth === 0 && /[,;\n]/.test(ch)) {
+      parts.push(cur)
+      cur = ''
+    } else cur += ch
+  }
+  parts.push(cur)
+  return parts.map((s) => s.trim()).filter(Boolean)
+}
+
 /** « Anglais (courant) », « Anglais - courant » ou « Anglais » → { name, level }. */
 function parseLanguage(item: string): { name: string; level: string } {
-  const m = item.match(/^(.*?)\s*(?:\(([^)]*)\)?|[-–:]\s*(.+))$/)
+  const m = item.match(/^([^(]*?)\s*(?:\((.*?)\)?|[-–:]\s*(.+))$/)
   if (!m) return { name: item, level: '' }
   return { name: m[1].trim() || item, level: (m[2] ?? m[3] ?? '').trim() }
 }
@@ -100,11 +158,12 @@ export function applyAnswer(cv: CV, q: Question, raw: string, cursor: Cursor): C
     case 'education.school':
     case 'education.year': {
       const key = q.field.slice('education.'.length) as 'degree' | 'school' | 'year'
+      const val = key === 'year' ? (parseYear(value) ?? value) : value
       const id = cursor.educationId
       const exists = cv.education.some((e) => e.id === id)
       const education = exists
-        ? cv.education.map((e) => (e.id === id ? { ...e, [key]: value } : e))
-        : [...cv.education, { id, degree: '', school: '', year: '', [key]: value }]
+        ? cv.education.map((e) => (e.id === id ? { ...e, [key]: val } : e))
+        : [...cv.education, { id, degree: '', school: '', year: '', [key]: val }]
       return { ...cv, education }
     }
     case 'experience.role':
@@ -116,9 +175,9 @@ export function applyAnswer(cv: CV, q: Question, raw: string, cursor: Cursor): C
       const patch =
         q.field === 'experience.role' ? { role: value }
         : q.field === 'experience.company' ? { company: value }
-        : q.field === 'experience.start' ? { start: value }
+        : q.field === 'experience.start' ? { start: parseYear(value) ?? value }
         // « oui », « toujours »… = poste en cours (end = null) ; sinon l'année d'arrêt.
-        : q.field === 'experience.end' ? { end: /^(oui|toujours|encore|yes)\b/i.test(value) ? null : value }
+        : q.field === 'experience.end' ? { end: STILL_THERE.test(value) ? null : (parseYear(value) ?? value) }
         : { bullets: splitList(value, /[;\n]/) }
       const exists = cv.experiences.some((e) => e.id === id)
       const experiences = exists
@@ -127,11 +186,11 @@ export function applyAnswer(cv: CV, q: Question, raw: string, cursor: Cursor): C
       return { ...cv, experiences }
     }
     case 'skills':
-      return { ...cv, skills: splitList(value) }
+      return { ...cv, skills: mergeUnique(cv.skills, splitList(value), (x) => x) }
     case 'interests':
-      return { ...cv, interests: splitList(value) }
+      return { ...cv, interests: mergeUnique(cv.interests, splitList(value), (x) => x) }
     case 'languages':
-      return { ...cv, languages: splitList(value).map(parseLanguage) }
+      return { ...cv, languages: mergeUnique(cv.languages, splitOutsideParens(value).map(parseLanguage), (l) => l.name) }
     case 'gate.worked':
     case 'gate.anotherExperience':
       return cv

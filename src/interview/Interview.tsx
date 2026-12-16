@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { CV } from '../domain/cv'
 import { getCV, saveCV } from '../store/cvs'
-import { applyAnswer, isNo, questions, type Cursor, type Gates } from './questions'
+import { applyAnswer, checkAnswer, isNo, questions, type Cursor, type Gates } from './questions'
 
 type Props = {
   cvId: string
@@ -19,6 +19,7 @@ export function Interview({ cvId, onDone, onRephrase }: Props) {
   const [index, setIndex] = useState(0)
   const [value, setValue] = useState('')
   const [error, setError] = useState(false)
+  const [hint, setHint] = useState<string | null>(null)
   const gates = useRef<Gates>({})
   const cursor = useRef<Cursor>(newCursor())
   const latest = useRef<CV | null>(null)
@@ -58,6 +59,9 @@ export function Interview({ cvId, onDone, onRephrase }: Props) {
 
   const submit = async (raw: string) => {
     if (busy.current) return
+    const problem = checkAnswer(q, raw)
+    if (problem) return setHint(problem)
+    setHint(null)
     busy.current = true
     try {
       const updated = applyAnswer(latest.current!, q, raw, cursor.current)
@@ -110,6 +114,7 @@ export function Interview({ cvId, onDone, onRephrase }: Props) {
           onChange={(e) => setValue(e.target.value)}
           className="mt-4 w-full rounded-md border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
         />
+        {hint && <p role="alert" className="mt-2 text-sm font-medium text-amber-700">{hint}</p>}
         {error && <p role="alert" className="mt-2 text-sm font-medium text-red-600">Échec de l'enregistrement, réessaie.</p>}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {q.yesNo ? (

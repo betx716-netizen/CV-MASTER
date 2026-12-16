@@ -110,4 +110,53 @@ describe('Interview', () => {
     fireEvent.click(on)
     expect(spy).toHaveBeenCalled()
   })
+
+  it('année invalide : « Non » est refusé avec une aide, « Non, en 2022 » donne 2022, « toujours » donne end = null', async () => {
+    const { cv, onDone } = await start()
+    for (const re of [/ton prénom/i, /nom de famille/i, /téléphone/i, /ville/i, /métier/i, /dernier diplôme/i, /quelle école/i, /quelle année/i]) await answer(re, '')
+    await answer(/déjà travaillé/i, 'Oui')
+    await answer(/quel était ton poste/i, 'Caissière')
+    await answer(/où tu as travaillé/i, 'Prosuma')
+    await answer(/commencé en quelle année/i, 'bientôt')
+    expect((await screen.findByRole('alert')).textContent).toBe('Indique une année, ex. 2021')
+    await answer(/commencé en quelle année/i, "en 2020")
+    await answer(/tu y es toujours/i, 'Non')
+    expect((await screen.findByRole('alert')).textContent).toBe('Indique une année, ex. 2021')
+    await answer(/tu y es toujours/i, "Non, en 2022")
+    await answer(/qu'est-ce que tu faisais/i, '')
+    await answer(/autre expérience/i, 'Oui')
+    await answer(/quel était ton poste/i, 'Vendeuse')
+    await answer(/où tu as travaillé/i, 'Marché')
+    await answer(/commencé en quelle année/i, '2023')
+    await answer(/tu y es toujours/i, 'toujours')
+    await answer(/qu'est-ce que tu faisais/i, '')
+    await answer(/autre expérience/i, 'Non')
+    for (const re of [/sais faire/i, /langues/i, /aimes faire/i]) await answer(re, '')
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
+    const saved = (await getCV(cv.id))!
+    expect(saved.experiences.map((e) => [e.start, e.end])).toEqual([['2020', '2022'], ['2023', null]])
+  })
+
+  it('relancé sur un CV déjà rempli : ajoute sans écraser ni doubler les listes', async () => {
+    const cv = emptyCV('c1')
+    cv.skills = ['Word']
+    cv.languages = [{ name: 'Français', level: 'langue maternelle' }]
+    cv.interests = ['Football']
+    cv.education = [{ id: 'e0', degree: 'BAC', school: 'Lycée', year: '2020' }]
+    await saveCV(cv)
+    const onDone = vi.fn()
+    render(<Interview cvId={cv.id} onDone={onDone} />)
+    await screen.findByRole('textbox')
+    for (const re of [/ton prénom/i, /nom de famille/i, /téléphone/i, /ville/i, /métier/i, /dernier diplôme/i, /quelle école/i, /quelle année/i]) await answer(re, '')
+    await answer(/déjà travaillé/i, 'Non')
+    await answer(/sais faire/i, 'word, Excel')
+    await answer(/langues/i, 'français; Anglais (courant, B2)')
+    await answer(/aimes faire/i, 'football, Musique')
+    await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
+    const saved = (await getCV(cv.id))!
+    expect(saved.education).toHaveLength(1)
+    expect(saved.skills).toEqual(['Word', 'Excel'])
+    expect(saved.languages).toEqual([{ name: 'Français', level: 'langue maternelle' }, { name: 'Anglais', level: 'courant, B2' }])
+    expect(saved.interests).toEqual(['Football', 'Musique'])
+  })
 })
