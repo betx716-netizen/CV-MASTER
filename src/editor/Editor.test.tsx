@@ -158,3 +158,24 @@ describe('Editor — extraction IA terminée en arrière-plan', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('Editor – import', () => {
+  it('le bouton « Importer » appelle onImport', async () => {
+    const cv = emptyCV('c1')
+    await saveCV(cv)
+    const onImport = vi.fn()
+    render(<Editor cvId={cv.id} onImport={onImport} onGuided={() => {}} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Importer' }))
+    expect(onImport).toHaveBeenCalledTimes(1)
+  })
+
+  it('les champs remplis par l\'import sont surlignés ~5 s puis redeviennent normaux', async () => {
+    const cv = emptyCV('c1')
+    await saveCV({ ...cv, identity: { ...cv.identity, firstName: 'Awa', lastName: 'Koné' } })
+    render(<Editor cvId={cv.id} highlight={['Koné']} />)
+    const last = (await screen.findByLabelText('Nom')) as HTMLInputElement
+    await waitFor(() => expect(last.classList.contains('field-imported')).toBe(true))
+    expect((screen.getByLabelText('Prénom') as HTMLInputElement).classList.contains('field-imported')).toBe(false)
+    await waitFor(() => expect(last.classList.contains('field-imported')).toBe(false), { timeout: 6000 })
+  }, 10000)
+})

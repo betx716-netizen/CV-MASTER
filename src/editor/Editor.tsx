@@ -24,10 +24,13 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   error: "Échec de l'enregistrement, nouvel essai…",
 }
 
-type Props = { cvId: string; onBack?: () => void; onGuided?: () => void }
+/** Durée pendant laquelle les champs remplis par un import restent surlignés. */
+export const HIGHLIGHT_MS = 5000
+
+type Props = { cvId: string; onBack?: () => void; onGuided?: () => void; onImport?: () => void; highlight?: string[] }
 
 /** Formulaire à gauche, aperçu A4 en direct à droite, sauvegarde automatique. */
-export function Editor({ cvId, onBack, onGuided }: Props) {
+export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
   const [cv, setCv] = useState<CV | null>(null)
   const [missing, setMissing] = useState(false)
   const [status, setStatus] = useState<SaveStatus>('saved')
@@ -172,6 +175,20 @@ export function Editor({ cvId, onBack, onGuided }: Props) {
   }, [addItem, goToSection])
 
   const preview = useDeferredValue(cv)
+  const loaded = cv !== null && preview !== null // le formulaire n'est affiché que dans ce cas
+  // Champs remplis par un import : classe CSS pendant ~5 s (comparaison sur la valeur affichée).
+  useEffect(() => {
+    if (!loaded || !highlight?.length) return
+    const wanted = new Set(highlight)
+    const marked = [...(formRef.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea') ?? [])].filter((el) => wanted.has(el.value))
+    marked.forEach((el) => el.classList.add('field-imported'))
+    const t = setTimeout(() => marked.forEach((el) => el.classList.remove('field-imported')), HIGHLIGHT_MS)
+    return () => {
+      clearTimeout(t)
+      marked.forEach((el) => el.classList.remove('field-imported'))
+    }
+  }, [loaded, highlight])
+
 
   if (missing) return <p className="p-8 text-slate-600">CV introuvable.</p>
   if (!cv || !preview) return <p className="p-8 text-slate-500">Chargement…</p>
@@ -201,6 +218,12 @@ export function Editor({ cvId, onBack, onGuided }: Props) {
             <button type="button" onClick={onGuided}
               className={`rounded-md border px-3 py-1.5 text-sm ${isEmpty(cv) ? 'border-blue-700 bg-blue-50 font-medium text-blue-800' : 'border-slate-300 bg-white text-slate-800'} hover:bg-blue-100`}>
               Entretien guidé
+            </button>
+          )}
+          {onImport && (
+            <button type="button" onClick={onImport}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
+              Importer
             </button>
           )}
           <button type="button" onClick={() => window.print()} title="Ctrl+P"

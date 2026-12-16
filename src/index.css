@@ -6,3 +6,10 @@ body {
   color: #0f172a;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
 }
+
+/* Champs remplis par un import, surlignés quelques secondes pour vérification. */
+.field-imported {
+  background-color: #fef9c3 !important;
+  border-color: #ca8a04 !important;
+  transition: background-color 0.4s;
+}

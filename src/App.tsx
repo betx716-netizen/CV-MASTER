@@ -4,6 +4,7 @@ import { Editor } from './editor/Editor'
 import { Interview, type RephraseReply } from './interview/Interview'
 import { runAi } from './ai/client'
 import { AiNotices } from './ai/AiNotices'
+import { ImportPanel } from './import/ImportPanel'
 
 /** « Rendre pro » de l'entretien : appelle l'IA et traduit l'issue pour l'écran. */
 async function rephraseForInterview(text: string, cvId: string): Promise<RephraseReply> {
@@ -22,14 +23,32 @@ async function rephraseForInterview(text: string, cvId: string): Promise<Rephras
 export default function App() {
   const [cvId, setCvId] = useState<string | null>(null)
   const [guided, setGuided] = useState(false)
+  const [importing, setImporting] = useState(false)
+  /** Valeurs ajoutées par le dernier import, surlignées dans l'éditeur. */
+  const [highlight, setHighlight] = useState<string[] | undefined>()
   /** Change à la fin de l'entretien pour que l'éditeur relise le CV enregistré. */
   const [round, setRound] = useState(0)
   const open = (id: string) => {
     setGuided(false)
+    setImporting(false)
+    setHighlight(undefined)
     setCvId(id)
   }
   let screen
   if (!cvId) screen = <ClientsPage onOpenCv={setCvId} />
+  else if (importing)
+    screen = (
+      <ImportPanel
+        key={cvId}
+        cvId={cvId}
+        onBack={() => setImporting(false)}
+        onImported={(changed) => {
+          setHighlight(changed)
+          setImporting(false)
+          setRound((n) => n + 1)
+        }}
+      />
+    )
   else if (guided)
     screen = (
       <Interview
@@ -42,7 +61,8 @@ export default function App() {
         }}
       />
     )
-  else screen = <Editor key={`${cvId}-${round}`} cvId={cvId} onBack={() => setCvId(null)} onGuided={() => setGuided(true)} />
+  else screen = <Editor key={`${cvId}-${round}`} cvId={cvId} onBack={() => setCvId(null)} onGuided={() => setGuided(true)}
+      onImport={() => { setHighlight(undefined); setImporting(true) }} highlight={highlight} />
   return (
     <>
       <AiNotices onOpen={open} />
