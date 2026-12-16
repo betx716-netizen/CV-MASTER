@@ -7,6 +7,7 @@ import { db } from '../store/db'
 import { getCV, saveCV } from '../store/cvs'
 import { Editor } from './Editor'
 import * as pdf from '../export/exportPdf'
+import * as cvs from '../store/cvs'
 
 afterEach(() => {
   cleanup()
@@ -89,5 +90,39 @@ describe('Editor', () => {
     expect(screen.getAllByText('Compatible ATS').length).toBeGreaterThanOrEqual(3)
     fireEvent.click(screen.getByRole('radio', { name: /Moderne/ }))
     await waitFor(async () => expect((await getCV(cv.id))?.templateId).toBe('moderne'), { timeout: 2000 })
+  })
+  it("échec d'enregistrement : garde la saisie, affiche l'erreur, réessaie", async () => {
+    const cv = await openEditor()
+    const real = cvs.saveCV
+    const spy = vi.spyOn(cvs, 'saveCV').mockRejectedValueOnce(new Error('quota'))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'Awa' } })
+    await act(async () => vi.advanceTimersByTime(500))
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe("Échec de l'enregistrement, nouvel essai…"))
+    expect((await getCV(cv.id))?.identity.firstName).toBe('')
+    spy.mockImplementation(real)
+    await act(async () => vi.advanceTimersByTime(500))
+    await vi.waitFor(async () => expect((await getCV(cv.id))?.identity.firstName).toBe('Awa'))
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe('Enregistré'))
+  })
+
+  it("quitter l'éditeur avant 500 ms enregistre quand même", async () => {
+    const cv = await openEditor()
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'Awa' } })
+    cleanup()
+    await waitFor(async () => expect((await getCV(cv.id))?.identity.firstName).toBe('Awa'))
+  })
+
+  it("réduit l'aperçu A4 à la largeur du panneau, jamais au-delà de 100 %", async () => {
+    let cb: ResizeObserverCallback = () => {}
+    vi.stubGlobal('ResizeObserver', class { constructor(c: ResizeObserverCallback) { cb = c } observe() {} disconnect() {} })
+    await openEditor()
+    const pane = screen.getByTestId('apercu')
+    act(() => cb([{ contentRect: { width: 600 } } as ResizeObserverEntry], {} as ResizeObserver))
+    const s = Number(pane.style.getPropertyValue('--preview-scale'))
+    expect(s).toBeCloseTo((600 - 48) / ((210 / 25.4) * 96), 3)
+    act(() => cb([{ contentRect: { width: 2000 } } as ResizeObserverEntry], {} as ResizeObserver))
+    expect(pane.style.getPropertyValue('--preview-scale')).toBe('1')
+    vi.unstubAllGlobals()
   })
 })

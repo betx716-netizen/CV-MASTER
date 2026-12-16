@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CV } from '../domain/cv'
 import { exportPdf } from '../export/exportPdf'
 import { getCV, saveCV } from '../store/cvs'
@@ -15,24 +15,39 @@ import { handleShortcut } from './shortcuts'
 
 export const AUTOSAVE_DELAY_MS = 500
 
+type SaveStatus = 'saved' | 'saving' | 'error'
+const STATUS_TEXT: Record<SaveStatus, string> = {
+  saved: 'Enregistré',
+  saving: 'Enregistrement…',
+  error: "Échec de l'enregistrement, nouvel essai…",
+}
+
 type Props = { cvId: string; onBack?: () => void }
 
 /** Formulaire à gauche, aperçu A4 en direct à droite, sauvegarde automatique. */
 export function Editor({ cvId, onBack }: Props) {
   const [cv, setCv] = useState<CV | null>(null)
   const [missing, setMissing] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const [status, setStatus] = useState<SaveStatus>('saved')
+  const [retry, setRetry] = useState(0)
   const [fitOnePage, setFitOnePage] = useState(false)
   const formRef = useRef<HTMLDivElement>(null)
   const current = useRef<TitledSection | 'identite'>('identite')
   const pendingFocus = useRef<string | null>(null)
+  /** Dernière version du CV, lue par les mises à jour (les updaters de setState restent purs). */
+  const latest = useRef<CV | null>(null)
+  /** Modification pas encore écrite en base. Gardée tant que l'écriture n'a pas réussi. */
   const unsaved = useRef<CV | null>(null)
+  const mounted = useRef(true)
 
   useEffect(() => {
     let alive = true
     getCV(cvId).then((found) => {
       if (!alive) return
-      if (found) setCv(found)
+      if (found) {
+        latest.current = found
+        setCv(found)
+      }
       else setMissing(true)
     })
     return () => {
@@ -40,33 +55,46 @@ export function Editor({ cvId, onBack }: Props) {
     }
   }, [cvId])
 
-  // Sauvegarde 500 ms après la dernière modification.
+  const flush = useCallback(async () => {
+    const next = unsaved.current
+    if (!next) return
+    try {
+      await saveCV(next)
+      // Une frappe plus récente reste en attente : on ne l'efface pas.
+      if (unsaved.current === next) unsaved.current = null
+      if (mounted.current && !unsaved.current) setStatus('saved')
+    } catch {
+      if (!mounted.current) return
+      setStatus('error')
+      setRetry((n) => n + 1) // relance le minuteur de sauvegarde
+    }
+  }, [])
+
+  // Sauvegarde 500 ms après la dernière modification (ou nouvel essai après un échec).
   useEffect(() => {
     if (!unsaved.current) return
-    const t = setTimeout(() => {
-      const next = unsaved.current
-      unsaved.current = null
-      if (next) void saveCV(next).then(() => setSaving(false))
-    }, AUTOSAVE_DELAY_MS)
+    const t = setTimeout(() => void flush(), AUTOSAVE_DELAY_MS)
     return () => clearTimeout(t)
-  }, [cv])
+  }, [cv, retry, flush])
 
   // Rien n'est perdu si l'opérateur quitte l'écran avant les 500 ms.
-  useEffect(
-    () => () => {
-      if (unsaved.current) void saveCV(unsaved.current)
-    },
-    [],
-  )
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      const pending = unsaved.current
+      if (pending) saveCV(pending).catch((e: unknown) => console.error("Échec de l'enregistrement du CV", e))
+    }
+  }, [])
 
   const update = useCallback((fn: (c: CV) => CV) => {
-    setCv((c) => {
-      if (!c) return c
-      const next = { ...fn(c), updatedAt: new Date().toISOString() }
-      unsaved.current = next
-      return next
-    })
-    setSaving(true)
+    const base = latest.current
+    if (!base) return
+    const next = { ...fn(base), updatedAt: new Date().toISOString() }
+    latest.current = next
+    unsaved.current = next
+    setCv(next)
+    setStatus((s) => (s === 'error' ? s : 'saving'))
   }, [])
 
   const addItem = useCallback(
@@ -152,7 +180,9 @@ export function Editor({ cvId, onBack }: Props) {
           {[cv.identity.firstName, cv.identity.lastName].filter(Boolean).join(' ') || 'Nouveau CV'}
           <span className="ml-2 text-sm font-normal text-slate-500">{cv.label}</span>
         </h1>
-        <span role="status" className="text-xs text-slate-500">{saving ? 'Enregistrement…' : 'Enregistré'}</span>
+        <span role="status" className={`text-xs ${status === 'error' ? 'font-medium text-red-600' : 'text-slate-500'}`}>
+          {STATUS_TEXT[status]}
+        </span>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={() => window.print()} title="Ctrl+P"
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
@@ -181,10 +211,36 @@ export function Editor({ cvId, onBack }: Props) {
             Raccourcis : Alt+1 à 6 = rubriques · Ctrl+Entrée = ajouter · Ctrl+P = imprimer · Ctrl+S = PDF
           </p>
         </div>
-        <div data-testid="apercu" className="flex-1 overflow-auto bg-slate-200 p-6 print:overflow-visible print:bg-white print:p-0">
+        <PreviewPane>
           <CvDocument cv={preview} fitOnePage={fitOnePage} />
-        </div>
+        </PreviewPane>
       </div>
+    </div>
+  )
+}
+
+/** Largeur d'une page A4 en px CSS (210 mm). */
+const A4_WIDTH_PX = (210 / 25.4) * 96
+const PREVIEW_PADDING_PX = 48
+
+/** Aperçu réduit à la largeur du panneau (écrans 1366 px) ; l'impression reste à 100 % (voir print.css). */
+function PreviewPane({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(([entry]) => {
+      const w = entry.contentRect.width
+      if (w > 0) setScale(Math.min(1, (w - PREVIEW_PADDING_PX) / A4_WIDTH_PX))
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={ref} data-testid="apercu" style={{ '--preview-scale': scale } as CSSProperties}
+      className="cv-preview flex-1 overflow-y-auto overflow-x-hidden bg-slate-200 p-6 print:overflow-visible print:bg-white print:p-0">
+      {children}
     </div>
   )
 }

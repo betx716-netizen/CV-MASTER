@@ -78,3 +78,13 @@
   .a4-page { box-shadow: none; break-after: page; }
   .a4-page:last-child { break-after: auto; }
 }
+
+/* Aperçu de l'éditeur réduit à la largeur du panneau. Écran uniquement : l'impression reste à 100 %. */
+@media screen {
+  .cv-preview .cv-document > .a4-page {
+    transform: scale(var(--preview-scale, 1));
+    transform-origin: top left;
+    margin-right: calc(210mm * (var(--preview-scale, 1) - 1));
+    margin-bottom: calc(297mm * (var(--preview-scale, 1) - 1));
+  }
+}
