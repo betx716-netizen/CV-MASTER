@@ -1,14 +1,18 @@
 import type { CV } from '../domain/cv'
 import { demoCV } from '../templates/demo'
 
-/** CV vide pour l'aperçu : ni nom ni expérience. Dès qu'un champ est saisi, le vrai CV s'affiche. */
+/** Aucun contenu réel : ni profil, ni expérience, ni formation, ni compétence (l'identité est ignorée). */
 export function showsExample(cv: CV): boolean {
-  const { firstName, lastName } = cv.identity
-  return !firstName.trim() && !lastName.trim() && cv.experiences.length === 0
+  return !cv.profile.trim() && cv.experiences.length === 0 && cv.education.length === 0 && !cv.skills.some((s) => s.trim())
 }
 
-/** CV d'exemple dans le modèle et la mise en page choisis. Jamais enregistré ni imprimé. */
-export function exampleFor(cv: Pick<CV, 'templateId' | 'accentColor' | 'paperSize' | 'fontScale'>): CV {
+/** CV d'exemple (modèle et mise en page choisis) avec l'identité réelle du client là où elle est remplie. Jamais enregistré ni imprimé. */
+export function exampleFor(cv: CV): CV {
   const { templateId, accentColor, paperSize, fontScale } = cv
-  return { ...demoCV, templateId, accentColor, paperSize, fontScale }
+  const identity = { ...demoCV.identity }
+  for (const k of ['firstName', 'lastName', 'title', 'phone', 'email', 'city', 'website'] as const) {
+    if (cv.identity[k].trim()) identity[k] = cv.identity[k]
+  }
+  if (cv.identity.photo) identity.photo = cv.identity.photo
+  return { ...demoCV, templateId, accentColor, paperSize, fontScale, identity }
 }

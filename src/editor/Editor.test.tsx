@@ -80,7 +80,7 @@ describe('Editor', () => {
     const spy = vi.spyOn(pdf, 'exportPdf').mockImplementation(() => {})
     fireEvent.keyDown(window, { key: '3', code: 'Digit3', altKey: true })
     expect(document.activeElement?.closest('[data-section]')?.getAttribute('data-section')).toBe('formation')
-    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'Awa' } }) // CV vide : impression désactivée
+    fireEvent.change(document.querySelector('textarea')!, { target: { value: 'Profil.' } }) // CV sans contenu : impression désactivée
     fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
     expect(spy).toHaveBeenCalledTimes(1)
     fireEvent.keyDown(window, { key: 's', ctrlKey: true })

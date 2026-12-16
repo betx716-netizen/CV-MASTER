@@ -93,8 +93,6 @@ try {
   await page.getByRole('button', { name: /Nouveau client/ }).click()
   await page.getByPlaceholder('Ex. Awa Koné').fill('Nouveau client')
   await page.keyboard.press('Enter')
-  await page.getByLabel('Prénom').fill('') // le nouveau client reprend son nom : on le vide pour obtenir un CV vide
-  await page.getByLabel('Nom', { exact: true }).fill('')
   await page.getByTestId('exemple').waitFor()
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${OUT}/editor-vide.png` })

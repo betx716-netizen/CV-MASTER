@@ -21,17 +21,25 @@ beforeEach(async () => {
 })
 
 describe('showsExample', () => {
-  it('vrai pour un CV sans nom ni expérience', () => {
-    expect(showsExample(emptyCV('c'))).toBe(true)
-  })
-  it('faux dès un prénom, un nom ou une expérience', () => {
+  it('vrai sans profil, expérience, formation ni compétence, même avec une identité', () => {
     const c = emptyCV('c')
-    expect(showsExample({ ...c, identity: { ...c.identity, firstName: 'A' } })).toBe(false)
-    expect(showsExample({ ...c, identity: { ...c.identity, lastName: 'K' } })).toBe(false)
-    expect(showsExample({ ...c, experiences: demoCV.experiences.slice(0, 1) })).toBe(false)
+    expect(showsExample(c)).toBe(true)
+    expect(showsExample({ ...c, identity: { ...c.identity, firstName: 'Awa', lastName: 'Koné' } })).toBe(true)
   })
-  it("l'exemple garde le modèle choisi", () => {
-    expect(exampleFor({ ...emptyCV('c'), templateId: 'technical' }).templateId).toBe('technical')
+  it('faux dès un profil, une expérience, une formation ou une compétence', () => {
+    const c = emptyCV('c')
+    expect(showsExample({ ...c, profile: 'x' })).toBe(false)
+    expect(showsExample({ ...c, experiences: demoCV.experiences.slice(0, 1) })).toBe(false)
+    expect(showsExample({ ...c, education: demoCV.education.slice(0, 1) })).toBe(false)
+    expect(showsExample({ ...c, skills: ['Excel'] })).toBe(false)
+  })
+  it("l'exemple garde le modèle et reprend l'identité remplie du client", () => {
+    const c = emptyCV('c')
+    const ex = exampleFor({ ...c, templateId: 'technical', identity: { ...c.identity, firstName: 'Awa', lastName: 'Koné' } })
+    expect(ex.templateId).toBe('technical')
+    expect(ex.identity.firstName).toBe('Awa')
+    expect(ex.identity.title).toBe(demoCV.identity.title)
+    expect(ex.profile).toBe(demoCV.profile)
   })
 })
 
@@ -58,8 +66,12 @@ describe('Editor avec CV vide', () => {
     expect(spy).not.toHaveBeenCalled()
 
     fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'Awa' } })
-    await waitFor(() => expect(pageText()).toContain('Awa'))
-    expect(pageText()).not.toMatch(/Kouassi/i)
+    await waitFor(() => expect(pageText()).toContain('Awa')) // identité réelle sur l'exemple
+    expect(pageText()).toMatch(/Kouassi/i)
+    expect(screen.getByText('Exemple — remplissez le formulaire')).toBeTruthy()
+    expect((screen.getByRole('button', { name: /imprimer/i }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(/^Profil/i), { target: { value: 'Rigoureuse.' } })
+    await waitFor(() => expect(pageText()).not.toMatch(/Kouassi/i))
     expect(screen.queryByText('Exemple — remplissez le formulaire')).toBeNull()
     expect((screen.getByRole('button', { name: /imprimer/i }) as HTMLButtonElement).disabled).toBe(false)
   })
