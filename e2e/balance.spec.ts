@@ -30,3 +30,26 @@ for (const t of templates.filter((x) => x.columns === 2)) {
     })
   }
 }
+
+// Répartition des pages : un CV de 2 pages a ses deux pages remplies à peu près autant (colonne principale).
+for (const t of templates) {
+  for (const [name, query] of Object.entries(cases)) {
+    test(`pages équilibrées (${t.id}, ${name})`, async ({ page }) => {
+      await page.goto(`/e2e/harness.html?template=${t.id}&photo=1&${query}`)
+      await page.locator('.cv-document > .a4-page').first().waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(300)
+      const fills = await page.locator('.cv-document > .a4-page').evaluateAll((pgs) =>
+        pgs.map((pg) => {
+          const c = pg.querySelector<HTMLElement>('.page-main')!
+          const blocks = [...c.querySelectorAll<HTMLElement>('[data-block-id]')]
+          const top = blocks.length ? blocks[0].getBoundingClientRect().top : 0
+          const used = blocks.length ? blocks.at(-1)!.getBoundingClientRect().bottom - top : 0
+          return used / pg.getBoundingClientRect().height
+        }),
+      )
+      test.skip(fills.length !== 2, `${fills.length} page(s)`)
+      expect(Math.abs(fills[0] - fills[1]), JSON.stringify(fills)).toBeLessThan(0.25)
+    })
+  }
+}

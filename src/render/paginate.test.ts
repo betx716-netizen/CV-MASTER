@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitScale, paginate, type Block } from './paginate'
+import { fitScale, paginate, paginateBalanced, type Block } from './paginate'
 
 const b = (id: string, height: number, sectionId = 's', isSectionTitle = false): Block => ({
   id,
@@ -66,5 +66,40 @@ describe('fitScale', () => {
   })
   it('2000 sur 1000 donne null', () => {
     expect(fitScale([b('a', 1000), b('b', 1000)], 1000)).toBeNull()
+  })
+})
+
+describe('paginateBalanced', () => {
+  const sum = (p: Block[]) => p.reduce((s, x) => s + x.height, 0)
+  it('répartit 1,2 page en deux pages d’environ 0,6', () => {
+    const blocks = Array.from({ length: 12 }, (_, i) => b(`a${i}`, 100))
+    expect(paginate(blocks, 1000).map(sum)).toEqual([1000, 200])
+    expect(paginateBalanced(blocks, 1000).map(sum)).toEqual([600, 600])
+  })
+  it('garde le titre avec son premier élément', () => {
+    const blocks = [b('a', 300), b('c', 300), b('t', 30, 'x', true), b('e1', 100, 'x'), b('e2', 300, 'x')]
+    const pages = paginateBalanced(blocks, 700)
+    for (const p of pages) expect(p.at(-1)!.isSectionTitle).toBe(false)
+    expect(pages).toHaveLength(2)
+  })
+  it('ne crée jamais plus de pages que le glouton et respecte la capacité', () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const blocks = Array.from({ length: 5 + (seed % 17) }, (_, i) => b(`x${i}`, 20 + ((seed * 37 + i * 53) % 280), 's', i % 4 === 0))
+      const h = (i: number) => (i === 0 ? 600 : 800)
+      const g = paginate(blocks, h)
+      const p = paginateBalanced(blocks, h)
+      expect(p.length).toBe(g.length)
+      expect(p.flat().map((x) => x.id)).toEqual(blocks.map((x) => x.id))
+      p.forEach((pg, i) => expect(sum(pg) <= h(i) || pg.filter((x) => !x.isSectionTitle).length === 1).toBe(true))
+    }
+  })
+  it('tient compte d’une première page plus petite', () => {
+    const blocks = Array.from({ length: 10 }, (_, i) => b(`a${i}`, 100))
+    const pages = paginateBalanced(blocks, (i) => (i === 0 ? 400 : 1000))
+    expect(pages.map(sum)).toEqual([300, 700])
+  })
+  it('une seule page : inchangé', () => {
+    const blocks = [b('a', 100), b('b', 100)]
+    expect(paginateBalanced(blocks, 1000)).toEqual(paginate(blocks, 1000))
   })
 })

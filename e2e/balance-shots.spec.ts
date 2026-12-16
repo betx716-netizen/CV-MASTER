@@ -3,7 +3,7 @@ import { test } from '@playwright/test'
 
 // Captures avant / après de l'équilibrage des colonnes : BALANCE_TAG=before|after (ignoré sinon).
 const tag = process.env.BALANCE_TAG
-const dir = '.superpowers/balance'
+const dir = process.env.BALANCE_DIR ?? '.superpowers/balance'
 
 for (const tpl of ['modern', 'classic']) {
   for (const kase of ['medium', 'skills']) {
