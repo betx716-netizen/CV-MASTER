@@ -12,6 +12,7 @@ export const creative: TemplateDef = {
   headerIn: 'band',
   main: ['competences', 'experience'],
   side: ['profil', 'formation', 'langues', 'qualites', 'interets', 'outils'],
+  movable: ['competences', 'outils', 'qualites', 'langues', 'interets', 'formation'],
   Header: makeHeader({ photo: 'before', contacts: 'below' }),
   Continuation,
   Footer,

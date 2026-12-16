@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CV, Identity } from '../domain/cv'
 import { cleanText } from '../domain/sanitize'
-import { fitScale, paginate, type Block } from '../render/paginate'
+import { chooseBalance, chooseFit, FIT_FACTORS, type BalanceSection, type Column } from '../render/balance'
+import { fitScale, type Block } from '../render/paginate'
 import { SECTION_TITLES, type SectionId, type TitledSection } from './ats'
 import { getTemplate } from './index'
 import { Photo } from './parts'
@@ -27,7 +28,7 @@ type BlockKind = 'header' | 'title' | 'item' | 'bullet' | 'text' | 'list'
 /** keepWithNext : jamais seul en bas de page (titre, en-tête d'expérience suivi de ses puces). */
 type CvBlock = { id: string; section: SectionId; kind: BlockKind; content: ReactNode; keepWithNext?: boolean }
 
-type Layout = { pages: string[][]; sidePages: string[][]; scale: number }
+type Layout = { pages: string[][]; sidePages: string[][]; scale: number; assignment: Assignment; factor: number }
 
 function clean(cv: CV): CV {
   const c = cleanText
@@ -212,26 +213,57 @@ function sectionBlocks(cv: CV, key: SectionKey, inSide: boolean): CvBlock[] {
   return out
 }
 
-/** Blocs de la colonne principale et de la colonne latérale, toutes deux paginées. */
-function buildBlocks(cv: CV, def: TemplateDef): { main: CvBlock[]; side: CvBlock[] } {
-  const identity: Identity = cv.identity
-  const withSidebar = def.layout !== 'single'
-  const main = def.main.flatMap((k) => sectionBlocks(cv, k, false))
-  if (!withSidebar) return { main: [...main, ...def.side.flatMap((k) => sectionBlocks(cv, k, false))], side: [] }
-  const side: CvBlock[] = []
-  if (def.headerIn === 'side') {
-    const { Header } = def
-    side.push({ id: 'identite', section: 'identite', kind: 'header', content: <Header identity={identity} /> })
-  } else if (def.photoInSidebar && identity.photo) {
-    side.push({ id: 'photo', section: 'identite', kind: 'header', content: <Photo identity={identity} /> })
+/** Colonne de chaque rubrique (placement choisi par l'équilibrage). */
+export type Assignment = Partial<Record<SectionKey, Column>>
+
+/** Ordre des rubriques dans chaque colonne : celles du modèle, puis les déplaçables venues de l'autre. */
+function columnOrder(def: TemplateDef): Record<Column, SectionKey[]> {
+  const movable = def.movable ?? []
+  return {
+    main: [...def.main, ...def.side.filter((k) => movable.includes(k))],
+    side: [...def.side, ...def.main.filter((k) => movable.includes(k))],
   }
-  side.push(...def.side.flatMap((k) => sectionBlocks(cv, k, true)))
-  return { main, side }
 }
 
-function BlockView({ block }: { block: CvBlock }) {
+function homeOf(def: TemplateDef, key: SectionKey): Column {
+  return def.main.includes(key) ? 'main' : 'side'
+}
+
+/** En-tête ou photo en tête de la colonne latérale de la page 1. */
+function sideHead(cv: CV, def: TemplateDef): CvBlock[] {
+  const identity: Identity = cv.identity
+  if (def.headerIn === 'side') {
+    const { Header } = def
+    return [{ id: 'identite', section: 'identite', kind: 'header', content: <Header identity={identity} /> }]
+  }
+  if (def.photoInSidebar && identity.photo) return [{ id: 'photo', section: 'identite', kind: 'header', content: <Photo identity={identity} /> }]
+  return []
+}
+
+/** Blocs de la colonne principale et de la colonne latérale (toutes deux paginées), selon le placement. */
+function buildBlocks(cv: CV, def: TemplateDef, assignment: Assignment = {}): { main: CvBlock[]; side: CvBlock[] } {
+  if (def.layout === 'single') return { main: [...def.main, ...def.side].flatMap((k) => sectionBlocks(cv, k, false)), side: [] }
+  const order = columnOrder(def)
+  const colOf = (k: SectionKey) => assignment[k] ?? homeOf(def, k)
+  return {
+    main: order.main.filter((k) => colOf(k) === 'main').flatMap((k) => sectionBlocks(cv, k, false)),
+    side: [...sideHead(cv, def), ...order.side.filter((k) => colOf(k) === 'side').flatMap((k) => sectionBlocks(cv, k, true))],
+  }
+}
+
+/** Contenu du conteneur de mesure : chaque rubrique dans chaque colonne où elle peut aller. */
+function measureBlocks(cv: CV, def: TemplateDef): { main: CvBlock[]; side: CvBlock[] } {
+  if (def.layout === 'single') return buildBlocks(cv, def)
+  const order = columnOrder(def)
+  return {
+    main: order.main.flatMap((k) => sectionBlocks(cv, k, false)),
+    side: [...sideHead(cv, def), ...order.side.flatMap((k) => sectionBlocks(cv, k, true))],
+  }
+}
+
+function BlockView({ block, movable }: { block: CvBlock; movable?: boolean }) {
   return (
-    <div className="cv-block" data-block-id={block.id} data-section={block.section} data-kind={block.kind}>
+    <div className="cv-block" data-block-id={block.id} data-section={block.section} data-kind={block.kind} data-movable={movable ? 'true' : undefined}>
       {block.content}
     </div>
   )
@@ -245,10 +277,14 @@ type PageProps = {
   main: CvBlock[]
   side: CvBlock[] | null
   scale?: number
+  /** Réduction automatique du texte (auto-ajustement), multipliée par la taille choisie. */
+  factor?: number
 }
 
-function Page({ def, cv, page, total, main, side, scale = 1 }: PageProps) {
-  const style = { '--accent': cv.accentColor, '--font-scale': cv.fontScale } as CSSProperties
+function Page({ def, cv, page, total, main, side, scale = 1, factor = 1 }: PageProps) {
+  const fontScale = factor === 1 ? cv.fontScale : Math.round(cv.fontScale * factor * 1000) / 1000
+  const style = { '--accent': cv.accentColor, '--font-scale': fontScale } as CSSProperties
+  const movable = new Set<string>(def.layout === 'single' ? [] : (def.movable ?? []))
   const innerStyle: CSSProperties | undefined =
     scale < 1 ? { transform: `scale(${scale})`, transformOrigin: 'top left', width: `${100 / scale}%` } : undefined
   const { Header, Continuation, Footer } = def
@@ -256,7 +292,7 @@ function Page({ def, cv, page, total, main, side, scale = 1 }: PageProps) {
   const sideEl = side && (
     <aside className="page-side">
       {side.map((b) => (
-        <BlockView key={b.id} block={b} />
+        <BlockView key={b.id} block={b} movable={movable.has(b.section)} />
       ))}
     </aside>
   )
@@ -279,7 +315,7 @@ function Page({ def, cv, page, total, main, side, scale = 1 }: PageProps) {
       <div className="page-main">
         <div className="page-main-inner" style={innerStyle}>
           {main.map((b) => (
-            <BlockView key={b.id} block={b} />
+            <BlockView key={b.id} block={b} movable={movable.has(b.section)} />
           ))}
         </div>
       </div>
@@ -296,15 +332,23 @@ type Props = {
   /** Réduit légèrement (jusqu'à 85 %) pour tenir sur une page quand c'est possible. */
   fitOnePage?: boolean
   measure?: Measurer
+  /** Affiche la note « Texte ajusté à … » (éditeur ; jamais imprimée). */
+  showFitNote?: boolean
 }
 
-/** Rendu A4 du CV : mesure les blocs dans un conteneur caché, pagine, rend des pages `.a4-page`. */
-export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasurer }: Props) {
+/** Délai avant de recalculer la mise en page pendant la saisie (l'ancienne reste affichée). */
+const RELAYOUT_DELAY_MS = 150
+
+/** Rendu A4 du CV : mesure les blocs dans un conteneur caché, équilibre les colonnes, pagine, rend des pages `.a4-page`. */
+export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasurer, showFitNote = false }: Props) {
   const def = getTemplate(rawCv.templateId)
   const cv = useMemo(() => clean(rawCv), [rawCv])
-  const blocks = useMemo(() => buildBlocks(cv, def), [cv, def])
+  const probe = useMemo(() => measureBlocks(cv, def), [cv, def])
   const measureRef = useRef<HTMLDivElement>(null)
   const [layout, setLayout] = useState<Layout | null>(null)
+  const hasLayout = useRef(false)
+  /** Hauteurs mesurées par bloc, colonne, largeur et taille de texte : inutile de remesurer ce qui n'a pas changé. */
+  const cache = useRef(new Map<string, number>())
 
   useLayoutEffect(() => {
     let alive = true
@@ -317,40 +361,85 @@ export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasure
         // Sans mise en page (0), tout tient sur une page. Marge d'un pixel contre les arrondis.
         return measured > 0 ? measured - 1 : Infinity
       }
-      const measureColumn = (col: HTMLElement | null, list: CvBlock[]) => {
-        if (!col) return [] as Block[]
+      const measureColumn = (col: HTMLElement | null, list: CvBlock[], prefix: string) => {
+        const out = new Map<string, Block>()
+        if (!col) return out
+        const width = col.clientWidth
         const els = new Map<string, HTMLElement>()
         col.querySelectorAll<HTMLElement>('[data-block-id]').forEach((el) => els.set(el.dataset.blockId!, el))
-        return list.map((b) => ({
-          id: b.id,
-          sectionId: b.section,
-          isSectionTitle: b.kind === 'title' || b.keepWithNext === true,
-          height: measure.blockHeight(els.get(b.id)!),
-        }))
+        for (const b of list) {
+          const el = els.get(b.id)!
+          const key = `${prefix}|${width}|${b.id}|${el.innerHTML}`
+          let height = cache.current.get(key)
+          if (height === undefined) {
+            height = measure.blockHeight(el)
+            if (measure === domMeasurer) cache.current.set(key, height)
+          }
+          out.set(b.id, { id: b.id, sectionId: b.section, isSectionTitle: b.kind === 'title' || b.keepWithNext === true, height })
+        }
+        return out
       }
-      // Page 1 (avec le grand en-tête) et page suivante (petit bandeau) : hauteurs utiles différentes.
-      const [p1, pn] = root.querySelectorAll<HTMLElement>(':scope > .a4-page')
-      const main = measureColumn(p1.querySelector('.page-main'), blocks.main)
-      const side = measureColumn(p1.querySelector('.page-side'), blocks.side)
-      const mainH = [usable(p1.querySelector('.page-main')), usable(pn.querySelector('.page-main'))]
-      const sideH = [usable(p1.querySelector('.page-side')), usable(pn.querySelector('.page-side'))]
+      if (cache.current.size > 4000) cache.current.clear()
+      const docs = root.querySelectorAll<HTMLElement>(':scope > [data-factor]')
+      const results = [...docs].map((doc) => {
+        const factor = Number(doc.dataset.factor)
+        const prefix = `${def.meta.id}|${cv.paperSize}|${cv.fontScale}|${factor}`
+        // Page 1 (avec le grand en-tête) et page suivante (petit bandeau) : hauteurs utiles différentes.
+        const [p1, pn] = doc.querySelectorAll<HTMLElement>(':scope > .a4-page')
+        const mainM = measureColumn(p1.querySelector('.page-main'), probe.main, `${prefix}|main`)
+        const sideM = measureColumn(p1.querySelector('.page-side'), probe.side, `${prefix}|side`)
+        const mainH = [usable(p1.querySelector('.page-main')), usable(pn.querySelector('.page-main'))]
+        const sideH = [usable(p1.querySelector('.page-side')), usable(pn.querySelector('.page-side'))]
+        const sectionBlocksIn = (m: Map<string, Block>, list: CvBlock[], key: string) =>
+          list.filter((b) => b.section === key).map((b) => m.get(b.id)!)
+        const single = def.layout === 'single'
+        const order = columnOrder(def)
+        const keys = single ? [...def.main, ...def.side] : [...new Set([...order.main, ...order.side])]
+        const head = single ? [] : sideHead(cv, def).map((b) => sideM.get(b.id)!)
+        const sections: BalanceSection[] = keys.map((k) => ({
+          key: k,
+          home: single ? 'main' : homeOf(def, k),
+          movable: !single && (def.movable ?? []).includes(k),
+          blocks: { main: sectionBlocksIn(mainM, probe.main, k), side: sectionBlocksIn(sideM, probe.side, k) },
+        }))
+        if (head.length) sections.unshift({ key: '__head', home: 'side', movable: false, blocks: { side: head } })
+        const result = chooseBalance({
+          sections,
+          order: single ? { main: keys, side: [] } : { main: order.main, side: ['__head', ...order.side] },
+          pageHeight: { main: (i) => mainH[i === 0 ? 0 : 1], side: (i) => sideH[i === 0 ? 0 : 1] },
+          single,
+        })
+        return { result, mainBlocks: result.main.flat(), mainH: mainH[0] }
+      })
+      const fit = chooseFit(results.map((r) => r.result))
+      const chosen = results.find((r) => r.result === fit.result)!
       const ids = (pages: Block[][]) => pages.map((p) => p.map((b) => b.id))
-      const sidePages = ids(paginate(side, (i) => sideH[i === 0 ? 0 : 1]))
-      const scale = fitOnePage && sidePages.length <= 1 ? fitScale(main, mainH[0]) : null
+      const assignment = Object.fromEntries(Object.entries(fit.result.assignment).filter(([k]) => k !== '__head')) as Assignment
+      const base = { assignment, factor: fit.factor, sidePages: ids(fit.result.side) }
+      // Ancienne option « tenir sur une page » : réduction visuelle de la colonne principale, si l'auto-ajustement n'a pas suffi.
+      const scale = fitOnePage && fit.result.pages > 1 && fit.result.side.length <= 1 ? fitScale(chosen.mainBlocks, chosen.mainH) : null
       const next: Layout =
         scale !== null && scale < 1
-          ? { pages: [main.map((b) => b.id)], sidePages, scale }
-          : { pages: ids(paginate(main, (i) => mainH[i === 0 ? 0 : 1])), sidePages, scale: 1 }
+          ? { ...base, pages: [chosen.mainBlocks.map((b) => b.id)], scale }
+          : { ...base, pages: ids(fit.result.main), scale: 1 }
+      hasLayout.current = true
       setLayout(next)
     }
-    run()
+    // Premier rendu : immédiat. Pendant la saisie : on attend une pause et l'ancienne mise en page reste affichée.
+    let timer: ReturnType<typeof setTimeout> | undefined
+    if (hasLayout.current) timer = setTimeout(run, RELAYOUT_DELAY_MS)
+    else run()
     // Les polices peuvent arriver après le premier rendu et changer les hauteurs.
-    document.fonts?.ready.then(run)
+    document.fonts?.ready.then(() => {
+      if (alive && timer === undefined) run()
+    })
     return () => {
       alive = false
+      if (timer !== undefined) clearTimeout(timer)
     }
-  }, [blocks, fitOnePage, measure])
+  }, [probe, fitOnePage, measure, def, cv])
 
+  const blocks = useMemo(() => buildBlocks(cv, def, layout?.assignment), [cv, def, layout?.assignment])
   const byId = new Map([...blocks.main, ...blocks.side].map((b) => [b.id, b]))
   const pick = (ids: string[] = []) => ids.map((id) => byId.get(id)).filter((b): b is CvBlock => b !== undefined)
   const pageCount = layout ? Math.max(layout.pages.length, layout.sidePages.length, 1) : 0
@@ -359,9 +448,18 @@ export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasure
     <div className="cv-document">
       <style>{def.css}</style>
       <div className="cv-measure" data-measure aria-hidden="true" ref={measureRef}>
-        <Page def={def} cv={cv} page={1} total={1} main={blocks.main} side={withSide ? blocks.side : null} />
-        <Page def={def} cv={cv} page={2} total={2} main={[]} side={withSide ? [] : null} />
+        {FIT_FACTORS.map((f) => (
+          <div key={f} data-factor={f}>
+            <Page def={def} cv={cv} page={1} total={1} main={probe.main} side={withSide ? probe.side : null} factor={f} />
+            <Page def={def} cv={cv} page={2} total={2} main={[]} side={withSide ? [] : null} factor={f} />
+          </div>
+        ))}
       </div>
+      {showFitNote && layout && layout.factor < 1 && (
+        <p className="cv-fit-note" role="status">
+          Texte ajusté à {Math.round(layout.factor * 100)} % pour tenir sur {pageCount} page{pageCount > 1 ? 's' : ''}
+        </p>
+      )}
       {layout &&
         Array.from({ length: pageCount }, (_, i) => (
           <Page
@@ -373,6 +471,7 @@ export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasure
             main={pick(layout.pages[i])}
             side={withSide ? pick(layout.sidePages[i]) : null}
             scale={layout.scale}
+            factor={layout.factor}
           />
         ))}
     </div>

@@ -341,7 +341,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
         </div>
         </HighlightContext.Provider>
         <PreviewPane paperSize={preview.paperSize} example={example}>
-          <CvDocument cv={shown ?? preview} fitOnePage={fitOnePage} />
+          <CvDocument cv={shown ?? preview} fitOnePage={fitOnePage} showFitNote />
         </PreviewPane>
       </div>
     </div>

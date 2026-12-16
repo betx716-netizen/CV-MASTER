@@ -13,6 +13,7 @@ export const classic: TemplateDef = {
   photoInSidebar: true,
   main: ['competences', 'experience'],
   side: ['profil', 'formation', 'langues', 'qualites', 'interets', 'outils'],
+  movable: ['competences', 'outils', 'qualites', 'langues', 'interets', 'formation'],
   Header: makeHeader({ photo: 'none', contacts: 'below' }),
   Continuation,
   Footer,
