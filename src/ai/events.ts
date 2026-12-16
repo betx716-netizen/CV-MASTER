@@ -31,3 +31,15 @@ export function onAiNotice(listener: () => void): () => void {
 export function emitAiNotice(): void {
   for (const l of noticeListeners) l()
 }
+
+const usageListeners = new Set<() => void>()
+
+/** Le décompte IA du jour vient d'être mis à jour (indicateur d'usage). */
+export function onAiUsage(listener: () => void): () => void {
+  usageListeners.add(listener)
+  return () => usageListeners.delete(listener)
+}
+
+export function emitAiUsage(): void {
+  for (const l of usageListeners) l()
+}

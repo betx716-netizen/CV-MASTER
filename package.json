@@ -12,6 +12,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "dexie": "^4.4.7",
     "mammoth": "^1.13.1",
     "pdfjs-dist": "^6.5.438",

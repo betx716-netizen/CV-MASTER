@@ -1,3 +1,5 @@
+import { AccountBar } from '../account/UsageBadge'
+import { useAccount } from '../account/AccountContext'
 import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CV } from '../domain/cv'
 import { exportPdf } from '../export/exportPdf'
@@ -40,7 +42,10 @@ type Props = {
 }
 
 /** Formulaire à gauche, aperçu A4 en direct à droite, sauvegarde automatique. */
+const MSG_AI_OFF = 'Abonnement expiré : IA indisponible'
+
 export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }: Props) {
+  const { aiEnabled } = useAccount()
   const [cv, setCv] = useState<CV | null>(null)
   const [missing, setMissing] = useState(false)
   const [status, setStatus] = useState<SaveStatus>('saved')
@@ -244,7 +249,8 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
             ))}
           </select>
         )}
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex items-center gap-2">
+          <AccountBar />
           {onGuided && (
             <button type="button" onClick={onGuided}
               className={`rounded-md border px-3 py-1.5 text-sm ${isEmpty(cv) ? 'border-blue-700 bg-blue-50 font-medium text-blue-800' : 'border-slate-300 bg-white text-slate-800'} hover:bg-blue-100`}>
@@ -252,14 +258,14 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
             </button>
           )}
           {onImport && (
-            <button type="button" onClick={onImport}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
+            <button type="button" onClick={onImport} disabled={!aiEnabled} title={aiEnabled ? undefined : MSG_AI_OFF}
+              className="disabled:cursor-not-allowed disabled:opacity-50 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
               Importer
             </button>
           )}
           {onOpenCv && (
-            <button type="button" onClick={() => void openTailor()}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
+            <button type="button" onClick={() => void openTailor()} disabled={!aiEnabled} title={aiEnabled ? undefined : MSG_AI_OFF}
+              className="disabled:cursor-not-allowed disabled:opacity-50 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
               Adapter à une offre
             </button>
           )}

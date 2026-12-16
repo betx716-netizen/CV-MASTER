@@ -1,3 +1,4 @@
+import { AccountBar } from '../account/UsageBadge'
 import { useEffect, useState, type FormEvent } from 'react'
 import { emptyCV } from '../domain/cv'
 import { createClient, searchClients } from '../store/clients'
@@ -50,6 +51,7 @@ export function ClientsPage({ onOpenCv }: Props) {
     <main className="mx-auto max-w-3xl p-6">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-slate-900">Clients</h1>
+        <span className="ml-auto"><AccountBar /></span>
         <button type="button" onClick={() => setCreating(true)}
           className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800">
           + Nouveau client

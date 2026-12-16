@@ -1,5 +1,7 @@
 import type { AiAction } from '../domain/ai'
+import { noteServerDate } from '../account/subscription'
 import { db } from '../store/db'
+import { emitAiUsage } from './events'
 
 export type AiOutcome =
   | { kind: 'done'; result: unknown }
@@ -48,6 +50,8 @@ export async function sendAi(action: AiAction, input: unknown): Promise<Exclude<
   }
   if (typeof body?.used === 'number' && typeof body.limit === 'number' && typeof body.serverDate === 'string') {
     await db.meta.put({ key: 'aiUsage', value: { used: body.used, limit: body.limit, serverDate: body.serverDate } })
+    await noteServerDate(body.serverDate)
+    emitAiUsage()
   }
   if (body?.ok === true && 'result' in body) return { kind: 'done', result: body.result }
   if (body?.reason === 'quota') return { kind: 'quota' }

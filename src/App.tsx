@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AccountProvider, useAccount } from './account/AccountContext'
 import { ClientsPage } from './app/ClientsPage'
 import { Editor } from './editor/Editor'
 import { Interview, type RephraseReply } from './interview/Interview'
@@ -21,6 +22,15 @@ async function rephraseForInterview(text: string, cvId: string): Promise<Rephras
 
 /** Écrans : fichier clients, éditeur du CV choisi, et entretien guidé (puis retour à l'éditeur). */
 export default function App() {
+  return (
+    <AccountProvider>
+      <Screens />
+    </AccountProvider>
+  )
+}
+
+function Screens() {
+  const { aiEnabled } = useAccount()
   const [cvId, setCvId] = useState<string | null>(null)
   const [guided, setGuided] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -54,7 +64,7 @@ export default function App() {
       <Interview
         key={cvId}
         cvId={cvId}
-        onRephrase={(text) => rephraseForInterview(text, cvId)}
+        onRephrase={aiEnabled ? (text) => rephraseForInterview(text, cvId) : undefined}
         onDone={() => {
           setGuided(false)
           setRound((n) => n + 1)
