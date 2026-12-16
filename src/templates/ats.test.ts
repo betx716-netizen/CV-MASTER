@@ -108,4 +108,32 @@ describe('CvDocument', () => {
     const root = renderCv(withTemplate('inexistant'))
     expect(root.querySelector('.cv-document > .a4-page')!.classList.contains('tpl-classique')).toBe(true)
   })
+
+  it('continue la colonne latérale sur les pages suivantes au lieu de la couper', () => {
+    const skills = Array.from({ length: 12 }, (_, i) => `Compétence ${i + 1}`)
+    const measure: Measurer = { blockHeight: () => 100, pageHeight: () => 501 }
+    const root = renderCv(withTemplate('bicolonne', { skills }), measure)
+    const pages = [...root.querySelectorAll('.cv-document > .a4-page')]
+    const sideTexts = pages.map((p) => p.querySelector('.page-side')!.textContent!)
+    expect(pages.length).toBeGreaterThan(1)
+    const all = sideTexts.join(' ')
+    for (const s of skills) expect(all).toContain(s)
+    for (const p of pages) {
+      expect(p.querySelectorAll('.page-side [data-block-id]').length).toBeLessThanOrEqual(5)
+      const sideBlocks = [...p.querySelectorAll('.page-side [data-block-id]')]
+      if (sideBlocks.length) expect(sideBlocks.at(-1)!.getAttribute('data-kind')).not.toBe('title')
+    }
+  })
+
+  it("répartit une expérience plus haute qu'une page sur plusieurs pages, sans perdre de puce", () => {
+    const bullets = Array.from({ length: 20 }, (_, i) => `Tâche numéro ${i + 1}`)
+    const cv = withTemplate('classique', { experiences: [{ ...demoCV.experiences[0], bullets }] })
+    const measure: Measurer = { blockHeight: () => 100, pageHeight: () => 801 }
+    const root = renderCv(cv, measure)
+    const pages = [...root.querySelectorAll('.cv-document > .a4-page')]
+    expect(pages.length).toBeGreaterThan(2)
+    const text = pages.map((p) => p.textContent).join(' ')
+    for (const b of bullets) expect(text).toContain(b)
+    for (const p of pages) expect(p.querySelectorAll('[data-block-id]').length).toBeLessThanOrEqual(8)
+  })
 })

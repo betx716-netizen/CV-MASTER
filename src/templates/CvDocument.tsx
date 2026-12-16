@@ -23,10 +23,11 @@ export const domMeasurer: Measurer = {
   },
 }
 
-type BlockKind = 'header' | 'title' | 'item' | 'text' | 'list'
-type CvBlock = { id: string; section: SectionId; kind: BlockKind; content: ReactNode }
+type BlockKind = 'header' | 'title' | 'item' | 'bullet' | 'text' | 'list'
+/** keepWithNext : jamais seul en bas de page (titre, en-tête d'expérience suivi de ses puces). */
+type CvBlock = { id: string; section: SectionId; kind: BlockKind; content: ReactNode; keepWithNext?: boolean }
 
-type Layout = { pages: string[][]; scale: number }
+type Layout = { pages: string[][]; sidePages: string[][]; scale: number }
 
 function clean(cv: CV): CV {
   const c = cleanText
@@ -74,8 +75,44 @@ function title(section: TitledSection): CvBlock {
   }
 }
 
-function skillsBlocks(cv: CV): CvBlock[] {
+/** En colonne latérale, chaque compétence et chaque langue est un bloc, pour pouvoir continuer sur la page suivante. */
+function skillsBlocks(cv: CV, split: boolean): CvBlock[] {
   const out: CvBlock[] = []
+  if (split) {
+    if (cv.skills.length > 0) {
+      out.push(title('competences'))
+      cv.skills.forEach((s, i) =>
+        out.push({ id: `competences-${i}`, section: 'competences', kind: 'list', content: <ul className="cv-tags"><li>{s}</li></ul> }),
+      )
+    }
+    if (cv.languages.length > 0) {
+      out.push(title('langues'))
+      cv.languages.forEach((l, i) =>
+        out.push({
+          id: `langues-${i}`,
+          section: 'langues',
+          kind: 'list',
+          content: (
+            <ul className="cv-langs">
+              <li>
+                <span className="cv-lang-name">{l.name}</span>
+                {l.level && <span className="cv-lang-level"> : {l.level}</span>}
+              </li>
+            </ul>
+          ),
+        }),
+      )
+    }
+    if (cv.interests.length > 0) {
+      out.push(title('interets'), {
+        id: 'interets',
+        section: 'interets',
+        kind: 'text',
+        content: <p className="cv-text">{cv.interests.join(', ')}</p>,
+      })
+    }
+    return out
+  }
   if (cv.skills.length > 0) {
     out.push(title('competences'), {
       id: 'competences',
@@ -147,25 +184,30 @@ function buildBlocks(cv: CV, def: TemplateDef): { main: CvBlock[]; side: CvBlock
         id: `experience-${i}`,
         section: 'experience',
         kind: 'item',
+        keepWithNext: e.bullets.length > 0,
         content: (
-          <>
-            <div className="cv-item-head">
-              <div className="cv-item-main">
-                <span className="cv-role">{e.role}</span>
-                {org && <span className="cv-org">{org}</span>}
-              </div>
-              <div className="cv-dates">{dates(e.start, e.end)}</div>
+          <div className="cv-item-head">
+            <div className="cv-item-main">
+              <span className="cv-role">{e.role}</span>
+              {org && <span className="cv-org">{org}</span>}
             </div>
-            {e.bullets.length > 0 && (
-              <ul className="cv-bullets">
-                {e.bullets.map((b, j) => (
-                  <li key={j}>{b}</li>
-                ))}
-              </ul>
-            )}
-          </>
+            <div className="cv-dates">{dates(e.start, e.end)}</div>
+          </div>
         ),
       })
+      // Une puce par bloc : une expérience très longue continue sur la page suivante au lieu d'être coupée.
+      e.bullets.forEach((b, j) =>
+        main.push({
+          id: `experience-${i}-${j}`,
+          section: 'experience',
+          kind: 'bullet',
+          content: (
+            <ul className="cv-bullets">
+              <li>{b}</li>
+            </ul>
+          ),
+        }),
+      )
     })
   }
   if (cv.education.length > 0) {
@@ -188,7 +230,7 @@ function buildBlocks(cv: CV, def: TemplateDef): { main: CvBlock[]; side: CvBlock
     })
   }
 
-  if (!withSidebar) return { main: [...main, ...skillsBlocks(cv)], side: [] }
+  if (!withSidebar) return { main: [...main, ...skillsBlocks(cv, false)], side: [] }
 
   const side: CvBlock[] = []
   const hasContact = identity.phone || identity.email || identity.city
@@ -205,7 +247,7 @@ function buildBlocks(cv: CV, def: TemplateDef): { main: CvBlock[]; side: CvBlock
       ),
     })
   }
-  side.push(...skillsBlocks(cv))
+  side.push(...skillsBlocks(cv, true))
   return { main, side }
 }
 
@@ -269,23 +311,31 @@ export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasure
     const run = () => {
       const root = measureRef.current
       if (!alive || !root) return
-      const mainEl = root.querySelector<HTMLElement>('.page-main')!
-      const measured = measure.pageHeight(mainEl)
-      // Sans mise en page (0), tout tient sur une page. Marge d'un pixel contre les arrondis.
-      const pageHeight = measured > 0 ? measured - 1 : Infinity
-      const els = new Map<string, HTMLElement>()
-      mainEl.querySelectorAll<HTMLElement>('[data-block-id]').forEach((el) => els.set(el.dataset.blockId!, el))
-      const measuredBlocks: Block[] = blocks.main.map((b) => ({
-        id: b.id,
-        sectionId: b.section,
-        isSectionTitle: b.kind === 'title',
-        height: measure.blockHeight(els.get(b.id)!),
-      }))
-      const scale = fitOnePage ? fitScale(measuredBlocks, pageHeight) : null
+      const measureColumn = (col: HTMLElement | null, list: CvBlock[]) => {
+        if (!col) return { blocks: [] as Block[], height: Infinity }
+        const measured = measure.pageHeight(col)
+        const els = new Map<string, HTMLElement>()
+        col.querySelectorAll<HTMLElement>('[data-block-id]').forEach((el) => els.set(el.dataset.blockId!, el))
+        return {
+          // Sans mise en page (0), tout tient sur une page. Marge d'un pixel contre les arrondis.
+          height: measured > 0 ? measured - 1 : Infinity,
+          blocks: list.map((b) => ({
+            id: b.id,
+            sectionId: b.section,
+            isSectionTitle: b.kind === 'title' || b.keepWithNext === true,
+            height: measure.blockHeight(els.get(b.id)!),
+          })),
+        }
+      }
+      const main = measureColumn(root.querySelector<HTMLElement>('.page-main'), blocks.main)
+      const side = measureColumn(root.querySelector<HTMLElement>('.page-side'), blocks.side)
+      const ids = (pages: Block[][]) => pages.map((p) => p.map((b) => b.id))
+      const sidePages = ids(paginate(side.blocks, side.height))
+      const scale = fitOnePage && sidePages.length <= 1 ? fitScale(main.blocks, main.height) : null
       const next: Layout =
         scale !== null && scale < 1
-          ? { pages: [measuredBlocks.map((b) => b.id)], scale }
-          : { pages: paginate(measuredBlocks, pageHeight).map((p) => p.map((b) => b.id)), scale: 1 }
+          ? { pages: [main.blocks.map((b) => b.id)], sidePages, scale }
+          : { pages: ids(paginate(main.blocks, main.height)), sidePages, scale: 1 }
       setLayout(next)
     }
     run()
@@ -296,24 +346,27 @@ export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasure
     }
   }, [blocks, fitOnePage, measure])
 
-  const byId = new Map(blocks.main.map((b) => [b.id, b]))
+  const byId = new Map([...blocks.main, ...blocks.side].map((b) => [b.id, b]))
+  const pick = (ids: string[] = []) => ids.map((id) => byId.get(id)).filter((b): b is CvBlock => b !== undefined)
+  const pageCount = layout ? Math.max(layout.pages.length, layout.sidePages.length) : 0
   const withSide = def.layout !== 'single'
   return (
     <div className="cv-document">
       <style>{def.css}</style>
       <div className="cv-measure" data-measure aria-hidden="true" ref={measureRef}>
-        <Page def={def} accent={cv.accentColor} main={blocks.main} side={withSide ? [] : null} />
+        <Page def={def} accent={cv.accentColor} main={blocks.main} side={withSide ? blocks.side : null} />
       </div>
-      {layout?.pages.map((ids, i) => (
-        <Page
-          key={i}
-          def={def}
-          accent={cv.accentColor}
-          main={ids.map((id) => byId.get(id)).filter((b): b is CvBlock => b !== undefined)}
-          side={withSide ? (i === 0 ? blocks.side : []) : null}
-          scale={layout.scale}
-        />
-      ))}
+      {layout &&
+        Array.from({ length: pageCount }, (_, i) => (
+          <Page
+            key={i}
+            def={def}
+            accent={cv.accentColor}
+            main={pick(layout.pages[i])}
+            side={withSide ? pick(layout.sidePages[i]) : null}
+            scale={layout.scale}
+          />
+        ))}
     </div>
   )
 }

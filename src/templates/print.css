@@ -39,7 +39,7 @@
 .cv-block[data-kind="title"] { padding-top: 5mm; padding-bottom: 1.5mm; }
 .cv-block[data-kind="item"] { padding-top: 2mm; }
 .cv-block[data-kind="text"], .cv-block[data-kind="list"] { padding-top: 0.5mm; }
-.page-side .cv-block[data-kind="title"]:first-child { padding-top: 0; }
+.page-side .cv-block:first-child { padding-top: 0; }
 
 :where(.a4-page) :where(h1, h2, p, ul) { margin: 0; }
 .cv-name { font-size: 20pt; line-height: 1.15; font-weight: 700; }
@@ -55,6 +55,9 @@
 .cv-dates { white-space: nowrap; font-size: 9pt; }
 .cv-bullets { padding-left: 4.5mm; margin-top: 0.8mm; }
 .cv-bullets li { padding: 0.25mm 0; }
+.cv-block[data-kind="bullet"] .cv-bullets { margin-top: 0; }
+.cv-block[data-kind="item"] + .cv-block[data-kind="bullet"] .cv-bullets { margin-top: 0.8mm; }
+.cv-contact, .cv-role, .cv-org, .cv-text, .cv-bullets li, .cv-tags li { overflow-wrap: anywhere; }
 .cv-tags { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: 4mm; row-gap: 0.5mm; }
 .cv-tags li::before { content: "▪"; margin-right: 1.5mm; color: var(--accent); }

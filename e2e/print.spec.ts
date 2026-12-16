@@ -38,23 +38,45 @@ for (const t of templates) {
   })
 }
 
-test('CV très long : plusieurs pages, aucune rubrique coupée de son premier élément', async ({ page }) => {
-  await open(page, 'template=classique&long=1')
-  const pages = page.locator('.cv-document > .a4-page')
-  expect(await pages.count()).toBeGreaterThanOrEqual(3)
-  const lastKinds = await pages.evaluateAll((els) =>
-    els.map((el) => [...el.querySelectorAll('.page-main [data-block-id]')].at(-1)?.getAttribute('data-kind')),
+/** Vrai si un bloc dépasse la zone utile de sa colonne (principale ou latérale). */
+async function anyOverflow(page: Page): Promise<boolean> {
+  return page.locator('.cv-document > .a4-page').evaluateAll((els) =>
+    els.some((el) =>
+      [...el.querySelectorAll<HTMLElement>('.page-main, .page-side')].some((col) => {
+        const limit = col.getBoundingClientRect().bottom - parseFloat(getComputedStyle(col).paddingBottom)
+        return [...col.querySelectorAll('[data-block-id]')].some((b) => b.getBoundingClientRect().bottom > limit + 0.5)
+      }),
+    ),
   )
-  for (const kind of lastKinds) expect(kind).not.toBe('title')
-  // Aucun bloc ne déborde de la zone utile de sa page.
-  const overflow = await pages.evaluateAll((els) =>
-    els.some((el) => {
-      const main = el.querySelector('.page-main')!
-      const limit = main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom)
-      return [...main.querySelectorAll('[data-block-id]')].some((b) => b.getBoundingClientRect().bottom > limit + 0.5)
-    }),
-  )
-  expect(overflow).toBe(false)
-  const text = await pdfPagesText(page)
-  expect(text.length).toBe(await pages.count())
+}
+
+for (const t of templates) {
+  test(`CV très long (${t.id}) : rien ne déborde, tout le texte est dans le PDF`, async ({ page }) => {
+    await open(page, `template=${t.id}&long=1&huge=1&photo=1`)
+    const pages = page.locator('.cv-document > .a4-page')
+    expect(await pages.count()).toBeGreaterThanOrEqual(2)
+    const lastKinds = await pages.evaluateAll((els) =>
+      els.flatMap((el) =>
+        [...el.querySelectorAll('.page-main, .page-side')].map((col) =>
+          [...col.querySelectorAll('[data-block-id]')].at(-1)?.getAttribute('data-kind'),
+        ),
+      ),
+    )
+    for (const kind of lastKinds) expect(kind).not.toBe('title')
+    expect(await anyOverflow(page)).toBe(false)
+    const text = await pdfPagesText(page)
+    expect(text.length).toBe(await pages.count())
+    const all = text.join(' ').replace(/\s+/g, ' ')
+    for (const n of [1, 23, 45]) expect(all).toContain(`Compétence métier ${n}`)
+    expect(all).toContain('Langue 8')
+    expect(all).toContain('Loisir 12')
+  })
+}
+
+test('une expérience plus haute qu\'une page continue sur la page suivante sans rien perdre', async ({ page }) => {
+  await open(page, 'template=classique&bigexp=1')
+  expect(await page.locator('.cv-document > .a4-page').count()).toBeGreaterThanOrEqual(2)
+  expect(await anyOverflow(page)).toBe(false)
+  const all = (await pdfPagesText(page)).join(' ').replace(/\s+/g, ' ')
+  for (let n = 1; n <= 70; n++) expect(all).toContain(`Mission détaillée numéro ${n} `.trim())
 })

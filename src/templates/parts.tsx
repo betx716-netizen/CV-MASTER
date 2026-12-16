@@ -9,8 +9,8 @@ export function Contacts({ identity }: { identity: Identity }) {
   if (items.length === 0) return null
   return (
     <ul className="cv-contact">
-      {items.map((item) => (
-        <li key={item}>{item}</li>
+      {items.map((item, i) => (
+        <li key={i}>{item}</li>
       ))}
     </ul>
   )
