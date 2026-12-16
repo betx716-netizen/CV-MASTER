@@ -14,63 +14,81 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-  grid-template-areas: "main";
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head" "main" "foot";
   background: #fff;
-  color: #1a1a1a;
-  font-size: calc(10pt * var(--font-scale, 1));
-  line-height: 1.4;
+  color: #292524;
+  font-size: var(--bs);
+  line-height: 1.45;
   text-align: left;
+  /* Taille de base Magic CV (14 px), réglable par l'utilisateur. */
+  --bs: calc(14px * var(--font-scale, 1));
+  --gold: #C9A84C;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 6px 18px rgba(0, 0, 0, 0.08);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
 .a4-page.paper-a3 { --page-w: 297mm; --page-h: 420mm; page: a3; }
-.a4-page *, .a4-page *::before, .a4-page *::after { box-sizing: border-box; }
+.a4-page *, .a4-page *::before, .a4-page *::after { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .a4-page[data-layout="sidebar-left"] {
-  grid-template-columns: var(--side-w, 64mm) minmax(0, 1fr);
-  grid-template-areas: "side main";
+  grid-template-columns: var(--side-w, 40%) minmax(0, 1fr);
+  grid-template-areas: "head head" "side main" "foot foot";
 }
 .a4-page[data-layout="sidebar-right"] {
-  grid-template-columns: minmax(0, 1fr) var(--side-w, 62mm);
-  grid-template-areas: "main side";
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 35%);
+  grid-template-areas: "head head" "main side" "foot foot";
 }
-.page-main { grid-area: main; min-height: 0; padding: var(--page-pad, 16mm); }
-.page-side { grid-area: side; min-height: 0; padding: var(--side-pad, 16mm 8mm); background: var(--side-bg, #f2f2f2); }
+.page-head { grid-area: head; min-width: 0; }
+.page-foot { grid-area: foot; min-width: 0; }
+.page-main { grid-area: main; min-height: 0; padding: var(--page-pad, 36px 40px); background: var(--main-bg, transparent); }
+.page-side { grid-area: side; min-height: 0; padding: var(--side-pad, 36px 32px); background: var(--side-bg, transparent); }
+
+/* Pied de page et bandeau des pages suivantes : réglés par chaque modèle. */
+.cv-foot, .cv-cont { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cv-foot { min-height: 40px; padding: 0 40px; font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+.cv-cont { min-height: 64px; padding: 0 40px; font-size: calc(var(--bs) * 0.8); font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
 
 /* Les blocs se mesurent par leur hauteur : espacements en padding, jamais en marge extérieure. */
 .cv-block { display: flow-root; }
-.cv-block[data-kind="title"] { padding-top: 5mm; padding-bottom: 1.5mm; }
-.cv-block[data-kind="item"] { padding-top: 2mm; }
-.cv-block[data-kind="text"], .cv-block[data-kind="list"] { padding-top: 0.5mm; }
-.page-side .cv-block:first-child { padding-top: 0; }
+.cv-block[data-kind="title"] { padding-top: 26px; padding-bottom: 10px; }
+.cv-block[data-kind="item"] { padding-top: 12px; }
+.cv-block[data-kind="text"], .cv-block[data-kind="list"] { padding-top: 2px; }
+.cv-block[data-kind="list"] + .cv-block[data-kind="list"] { padding-top: 6px; }
+/* Premier bloc d’une colonne : collé au haut de la zone utile, quel que soit le modèle. */
+.a4-page .page-main-inner > .cv-block:first-child { padding-top: 0 !important; }
+.a4-page .page-side > .cv-block:first-child { padding-top: 0 !important; }
 
 :where(.a4-page) :where(h1, h2, p, ul) { margin: 0; }
-.cv-name { font-size: calc(20pt * var(--font-scale, 1)); line-height: 1.15; font-weight: 700; }
-.cv-title { margin-top: 1mm; font-size: calc(11pt * var(--font-scale, 1)); }
-.cv-contact { list-style: none; padding: 0; margin-top: 2mm; display: flex; flex-wrap: wrap;
-  column-gap: 6mm; row-gap: 0.5mm; font-size: calc(9pt * var(--font-scale, 1)); }
-.page-side .cv-contact { display: block; margin-top: 0; font-size: calc(9.5pt * var(--font-scale, 1)); overflow-wrap: anywhere; }
-.page-side .cv-contact li { padding: 0.6mm 0; }
-.cv-section-title { font-size: calc(11pt * var(--font-scale, 1)); font-weight: 700; line-height: 1.25; }
-.cv-item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4mm; }
+.cv-name { font-size: calc(var(--bs) * 2.2); line-height: 1.05; font-weight: 900; }
+.cv-title { margin-top: 4px; font-size: calc(var(--bs) * 1.3); }
+.cv-contact { list-style: none; padding: 0; margin-top: 10px; display: flex; flex-wrap: wrap;
+  column-gap: 20px; row-gap: 3px; font-size: calc(var(--bs) * 0.78); font-weight: 700; }
+.page-side .cv-contact { display: block; margin-top: 0; overflow-wrap: anywhere; }
+.page-side .cv-contact li { padding: 2px 0; }
+.cv-section-title { font-size: var(--bs); font-weight: 900; line-height: 1.25; text-transform: uppercase; letter-spacing: 0.1em; }
+.cv-item-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .cv-role { font-weight: 700; }
 .cv-org { display: block; }
-.cv-dates { white-space: nowrap; font-size: calc(9pt * var(--font-scale, 1)); }
-.cv-bullets { padding-left: 4.5mm; margin-top: 0.8mm; }
-.cv-bullets li { padding: 0.25mm 0; }
+.cv-dates { white-space: nowrap; }
+.cv-edu { display: flex; flex-direction: column; }
+.cv-bullets { padding-left: 18px; margin-top: 2px; font-size: calc(var(--bs) * 0.88); color: #57534e; }
+.cv-bullets li { padding: 1px 0; }
 .cv-block[data-kind="bullet"] .cv-bullets { margin-top: 0; }
-.cv-block[data-kind="item"] + .cv-block[data-kind="bullet"] .cv-bullets { margin-top: 0.8mm; }
+.cv-text { font-size: calc(var(--bs) * 0.9); }
 .cv-contact, .cv-role, .cv-org, .cv-text, .cv-bullets li, .cv-tags li { overflow-wrap: anywhere; }
-.cv-tags { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 4mm; row-gap: 0.5mm; }
-.cv-tags li::before { content: "▪"; margin-right: 1.5mm; color: var(--accent); }
-.page-side .cv-tags { display: block; }
-.page-side .cv-tags li { padding: 0.4mm 0; }
+.cv-tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .cv-langs { list-style: none; padding: 0; }
-.cv-langs li { padding: 0.25mm 0; }
+.cv-langs li { padding: 2px 0; }
 .cv-lang-name { font-weight: 700; }
+.cv-lang-level::before { content: " : "; }
+.cv-lang-bar { display: none; }
 .cv-photo { display: block; object-fit: cover; }
+/* Pictogrammes de contact, dessinés en texte (pas d'image). */
+.cv-contact li::before { margin-right: 6px; color: var(--ico, currentColor); font-weight: 400; }
+.cv-contact-phone::before { content: "\2706"; }
+.cv-contact-email::before { content: "\2709"; }
+.cv-contact-city::before { content: "\2302"; }
+.cv-contact-web::before { content: "\2295"; }
 
 /* Conteneur caché qui sert à mesurer les blocs. */
 .cv-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }

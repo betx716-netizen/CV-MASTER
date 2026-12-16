@@ -20,7 +20,7 @@ export const demoCV: CV = {
     email: 'aya.kouassi@gmail.com',
     city: 'Abidjan, Cocody',
     photo: null,
-    website: '',
+    website: 'aya-kouassi.ci',
   },
   profile:
     "Assistante transit avec trois ans d'expérience au Port autonome d'Abidjan. Habituée au suivi des " +
@@ -66,8 +66,8 @@ export const demoCV: CV = {
     { id: 'f1', degree: 'Licence professionnelle en Commerce international', school: 'Université Félix Houphouët-Boigny, Abidjan', year: '2022' },
     { id: 'f2', degree: 'BTS Gestion commerciale', school: 'Institut Universitaire d’Abidjan', year: '2020' },
   ],
-  itTools: [],
-  softSkills: [],
+  itTools: ['Word', 'Excel', 'SYDAM World', 'Outlook'],
+  softSkills: ['Rigueur', 'Sens de l’organisation', 'Travail en équipe'],
   skills: ['Procédures douanières', 'Suivi des conteneurs', 'Incoterms 2020', 'Excel et Word', 'Relation client', 'Classement et archivage'],
   languages: [
     { name: 'Français', level: 'langue maternelle' },

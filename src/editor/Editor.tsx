@@ -317,7 +317,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
           <LanguagesSection items={cv.languages} onChange={(languages) => update((c) => ({ ...c, languages }))} onAdd={() => addItem('langues')} />
           <TagsSection id="interets" title={SECTION_TITLES.interets} hint="Alt+6 · Ctrl+Entrée pour ajouter" itemLabel="Centre d'intérêt"
             items={cv.interests} onChange={(interests) => update((c) => ({ ...c, interests }))} onAdd={() => addItem('interets')} />
-          <TemplatePicker value={cv.templateId} onChange={(templateId) => update((c) => ({ ...c, templateId }))}
+          <TemplatePicker value={cv.templateId} accent={cv.accentColor} onChange={(templateId) => update((c) => ({ ...c, templateId }))}
             fitOnePage={fitOnePage} onFitOnePage={setFitOnePage} />
           <PageOptions paperSize={cv.paperSize} fontScale={cv.fontScale}
             onPaperSize={(paperSize) => update((c) => ({ ...c, paperSize }))} onFontScale={(fontScale) => update((c) => ({ ...c, fontScale }))} />

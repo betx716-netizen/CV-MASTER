@@ -24,7 +24,8 @@ describe('catalogue de modèles', () => {
     const ats = templates.filter((t) => t.atsSafe)
     expect(ats.length).toBeGreaterThanOrEqual(3)
     expect(ats.every((t) => t.columns === 1)).toBe(true)
-    expect(templates.map((t) => t.id)).toContain('classique')
+    expect(templates.map((t) => t.id)).toEqual(['modern', 'classic', 'minimalist', 'elegant', 'creative', 'executive', 'technical', 'compact'])
+    expect(templates.map((t) => t.name)).toEqual(['Moderne', 'Classique', 'Minimaliste', 'Élégant', 'Créatif', 'Direction', 'Technique', 'Compact'])
     expect(new Set(templates.map((t) => t.id)).size).toBe(templates.length)
   })
 })
@@ -43,6 +44,23 @@ describe.each(templates.map((t) => [t.id, t] as const))('modèle %s', (id, meta)
     const text = root.querySelector('.cv-document > .a4-page')!.textContent!
     expect(text).toContain('KOUASSI')
     expect(text).toContain('Assistante transit')
+  })
+
+  it('affiche les outils informatiques, les qualités et le site web comme Magic CV', () => {
+    const root = renderCv(withTemplate(id))
+    const text = [...root.querySelectorAll('.cv-document > .a4-page')].map((p) => p.textContent).join(' ')
+    expect(text).toContain('SYDAM World')
+    expect(text).toContain('Rigueur')
+    expect(text).toContain('aya-kouassi.ci')
+    const titles = [...root.querySelectorAll('.cv-section-title')].map((el) => el.textContent)
+    expect(titles).toContain('Outils informatiques')
+    expect(titles).toContain('Qualités')
+  })
+
+  it('pied de page numéroté sur chaque page', () => {
+    const root = renderCv(withTemplate(id))
+    const pages = [...root.querySelectorAll('.cv-document > .a4-page')]
+    pages.forEach((p, i) => expect(p.querySelector('.cv-foot-page')!.textContent).toBe(`Page ${i + 1} / ${pages.length}`))
   })
 
   if (meta.atsSafe) {
@@ -67,13 +85,13 @@ describe.each(templates.map((t) => [t.id, t] as const))('modèle %s', (id, meta)
 
 describe('CvDocument', () => {
   it('retire les emojis collés depuis WhatsApp', () => {
-    const cv = withTemplate('classique', { profile: 'Motivée \u{1F4AA}\u{1F3FE} et sérieuse \u{1F64F}' })
+    const cv = withTemplate('minimalist', { profile: 'Motivée \u{1F4AA}\u{1F3FE} et sérieuse \u{1F64F}' })
     const root = renderCv(cv)
     expect(root.querySelector('[data-block-id="profil"]')!.textContent).toBe('Motivée et sérieuse')
   })
 
   it('omet les rubriques vides', () => {
-    const root = renderCv(withTemplate('classique', { interests: [], languages: [] }))
+    const root = renderCv(withTemplate('minimalist', { interests: [], languages: [] }))
     const titles = [...root.querySelectorAll('.cv-section-title')].map((el) => el.textContent)
     expect(titles).not.toContain('Langues')
     expect(titles).not.toContain("Centres d'intérêt")
@@ -81,7 +99,7 @@ describe('CvDocument', () => {
 
   it('pagine selon les hauteurs mesurées, titre jamais séparé de son premier élément', () => {
     const measure: Measurer = { blockHeight: () => 100, pageHeight: () => 401 }
-    const root = renderCv(withTemplate('classique'), measure)
+    const root = renderCv(withTemplate('minimalist'), measure)
     const pages = [...root.querySelectorAll('.cv-document > .a4-page')]
     expect(pages.length).toBeGreaterThan(1)
     for (const page of pages) {
@@ -93,7 +111,7 @@ describe('CvDocument', () => {
   })
 
   it('fitOnePage réduit sur une seule page quand la réduction suffit', () => {
-    const cv = withTemplate('classique')
+    const cv = withTemplate('minimalist')
     const count = renderCv(cv).querySelectorAll('.cv-document > .a4-page [data-block-id]').length
     cleanup()
     const measure: Measurer = { blockHeight: () => 10, pageHeight: () => count * 10 * 0.9 + 1 }
@@ -104,15 +122,18 @@ describe('CvDocument', () => {
     expect(inner.style.transform).toMatch(/^scale\(0\.9/)
   })
 
-  it('un modèle inconnu retombe sur le modèle classique', () => {
+  it('un modèle inconnu retombe sur le modèle Moderne, un ancien id sur son équivalent Magic CV', () => {
     const root = renderCv(withTemplate('inexistant'))
-    expect(root.querySelector('.cv-document > .a4-page')!.classList.contains('tpl-classique')).toBe(true)
+    expect(root.querySelector('.cv-document > .a4-page')!.classList.contains('tpl-modern')).toBe(true)
+    cleanup()
+    const old = renderCv(withTemplate('sobre'))
+    expect(old.querySelector('.cv-document > .a4-page')!.classList.contains('tpl-minimalist')).toBe(true)
   })
 
   it('continue la colonne latérale sur les pages suivantes au lieu de la couper', () => {
-    const skills = Array.from({ length: 12 }, (_, i) => `Compétence ${i + 1}`)
+    const skills = Array.from({ length: 40 }, (_, i) => `Loisir ${i + 1}`)
     const measure: Measurer = { blockHeight: () => 100, pageHeight: () => 501 }
-    const root = renderCv(withTemplate('bicolonne', { skills }), measure)
+    const root = renderCv(withTemplate('modern', { interests: skills }), measure)
     const pages = [...root.querySelectorAll('.cv-document > .a4-page')]
     const sideTexts = pages.map((p) => p.querySelector('.page-side')!.textContent!)
     expect(pages.length).toBeGreaterThan(1)
@@ -127,7 +148,7 @@ describe('CvDocument', () => {
 
   it("répartit une expérience plus haute qu'une page sur plusieurs pages, sans perdre de puce", () => {
     const bullets = Array.from({ length: 20 }, (_, i) => `Tâche numéro ${i + 1}`)
-    const cv = withTemplate('classique', { experiences: [{ ...demoCV.experiences[0], bullets }] })
+    const cv = withTemplate('minimalist', { experiences: [{ ...demoCV.experiences[0], bullets }] })
     const measure: Measurer = { blockHeight: () => 100, pageHeight: () => 801 }
     const root = renderCv(cv, measure)
     const pages = [...root.querySelectorAll('.cv-document > .a4-page')]

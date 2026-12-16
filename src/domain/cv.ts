@@ -65,7 +65,28 @@ export type Experience = CV['experiences'][number]
 export type Education = CV['education'][number]
 export type Language = CV['languages'][number]
 
-export const DEFAULT_TEMPLATE_ID = 'classique'
+export const DEFAULT_TEMPLATE_ID = 'modern'
+
+/** Anciens modèles (avant Magic CV) vers le modèle Magic CV le plus proche. */
+export const LEGACY_TEMPLATE_IDS: Record<string, string> = {
+  classique: 'classic',
+  sobre: 'minimalist',
+  net: 'executive',
+  moderne: 'modern',
+  bicolonne: 'elegant',
+  'photo-gauche': 'classic',
+  elegant: 'elegant',
+  compact: 'compact',
+}
+
+export const TEMPLATE_IDS = ['modern', 'classic', 'minimalist', 'elegant', 'creative', 'executive', 'technical', 'compact'] as const
+
+/** Id de modèle actuel : ancien id converti, id inconnu remplacé par le modèle par défaut. */
+export function migrateTemplateId(id: unknown): string {
+  if (typeof id !== 'string') return DEFAULT_TEMPLATE_ID
+  if ((TEMPLATE_IDS as readonly string[]).includes(id)) return id
+  return LEGACY_TEMPLATE_IDS[id] ?? DEFAULT_TEMPLATE_ID
+}
 export const DEFAULT_ACCENT_COLOR = '#1f3a5f'
 
 export function emptyCV(clientId: string): CV {
@@ -109,6 +130,7 @@ export function normalizeCV(raw: CV): CV {
   const scale = typeof r.fontScale === 'number' && Number.isFinite(r.fontScale) ? r.fontScale : 1
   return {
     ...raw,
+    templateId: migrateTemplateId(r.templateId),
     identity: { ...raw.identity, website: typeof id.website === 'string' ? id.website : '' },
     itTools: strList(r.itTools),
     softSkills: strList(r.softSkills),

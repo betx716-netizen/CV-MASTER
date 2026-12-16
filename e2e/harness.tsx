@@ -20,6 +20,8 @@ if (params.get('huge') === '1') {
   cv.skills = Array.from({ length: 45 }, (_, i) => `Compétence métier ${i + 1}`)
   cv.languages = Array.from({ length: 8 }, (_, i) => ({ name: `Langue ${i + 1}`, level: 'courant' }))
   cv.interests = Array.from({ length: 12 }, (_, i) => `Loisir ${i + 1}`)
+  cv.itTools = Array.from({ length: 14 }, (_, i) => `Logiciel ${i + 1}`)
+  cv.softSkills = Array.from({ length: 10 }, (_, i) => `Qualité ${i + 1}`)
 }
 if (params.get('bigexp') === '1') {
   cv.experiences = [

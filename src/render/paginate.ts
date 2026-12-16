@@ -25,14 +25,16 @@ const totalHeight = (blocks: Block[]) => blocks.reduce((sum, b) => sum + b.heigh
 /**
  * Répartit les blocs sur des pages. Un bloc n'est jamais coupé, un titre reste avec
  * son premier élément, aucune page vide. Un bloc plus haut qu'une page occupe seul sa page.
+ * La hauteur peut dépendre de la page (en-tête plus haut sur la première).
  */
-export function paginate(blocks: Block[], pageHeight: number): Block[][] {
+export function paginate(blocks: Block[], pageHeight: number | ((pageIndex: number) => number)): Block[][] {
+  const heightOf = typeof pageHeight === 'number' ? () => pageHeight : pageHeight
   const pages: Block[][] = []
   let page: Block[] = []
   let used = 0
   for (const unit of toUnits(blocks)) {
     const h = totalHeight(unit)
-    if (page.length > 0 && used + h > pageHeight) {
+    if (page.length > 0 && used + h > heightOf(pages.length)) {
       pages.push(page)
       page = []
       used = 0

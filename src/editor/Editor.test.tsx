@@ -92,8 +92,8 @@ describe('Editor', () => {
   it('montre le badge Compatible ATS et change de modèle', async () => {
     const cv = await openEditor()
     expect(screen.getAllByText('Compatible ATS').length).toBeGreaterThanOrEqual(3)
-    fireEvent.click(screen.getByRole('radio', { name: /Moderne/ }))
-    await waitFor(async () => expect((await getCV(cv.id))?.templateId).toBe('moderne'), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('radio', { name: /Technique/ }))
+    await waitFor(async () => expect((await getCV(cv.id))?.templateId).toBe('technical'), { timeout: 2000 })
   })
   it("échec d'enregistrement : garde la saisie, affiche l'erreur, réessaie", async () => {
     const cv = await openEditor()

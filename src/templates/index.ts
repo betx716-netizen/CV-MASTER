@@ -1,24 +1,24 @@
-import { DEFAULT_TEMPLATE_ID } from '../domain/cv'
-import { bicolonne } from './bicolonne'
-import { classique } from './classique'
+import { DEFAULT_TEMPLATE_ID, migrateTemplateId } from '../domain/cv'
+import { classic } from './classic'
 import { compact } from './compact'
+import { creative } from './creative'
 import { elegant } from './elegant'
-import { moderne } from './moderne'
-import { net } from './net'
-import { photoGauche } from './photo-gauche'
-import { sobre } from './sobre'
+import { executive } from './executive'
+import { minimalist } from './minimalist'
+import { modern } from './modern'
+import { technical } from './technical'
 import type { TemplateDef, TemplateMeta } from './types'
 
 export type { TemplateMeta } from './types'
 export { SECTION_TITLES, atsReadingOrder } from './ats'
 
-export const templateDefs: TemplateDef[] = [classique, sobre, net, moderne, bicolonne, photoGauche, elegant, compact]
+/** Les 8 modèles Magic CV, dans l'ordre de Magic CV. */
+export const templateDefs: TemplateDef[] = [modern, classic, minimalist, elegant, creative, executive, technical, compact]
 
 export const templates: TemplateMeta[] = templateDefs.map((t) => t.meta)
 
-/** Modèle demandé, ou le modèle par défaut si l'id est inconnu. */
+/** Modèle demandé (ancien id converti), ou le modèle par défaut si l'id est inconnu. */
 export function getTemplate(id: string): TemplateDef {
-  return (
-    templateDefs.find((t) => t.meta.id === id) ?? templateDefs.find((t) => t.meta.id === DEFAULT_TEMPLATE_ID)!
-  )
+  const wanted = migrateTemplateId(id)
+  return templateDefs.find((t) => t.meta.id === wanted) ?? templateDefs.find((t) => t.meta.id === DEFAULT_TEMPLATE_ID)!
 }
