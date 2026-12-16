@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import 'fake-indexeddb/auto'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyCV } from '../domain/cv'
+import { db } from '../store/db'
+import { getCV, saveCV } from '../store/cvs'
+import { Editor } from './Editor'
+import * as pdf from '../export/exportPdf'
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+beforeEach(async () => {
+  await db.cvs.clear()
+})
+
+async function openEditor() {
+  const cv = emptyCV('c1')
+  await saveCV(cv)
+  render(<Editor cvId={cv.id} />)
+  await screen.findByLabelText('Prénom')
+  return cv
+}
+
+const preview = () => document.querySelector('[data-testid="apercu"] .a4-page:not([data-measure] .a4-page)')
+
+describe('Editor', () => {
+  it("taper un nom met à jour l'aperçu", async () => {
+    await openEditor()
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'Awa' } })
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Koné' } })
+    await waitFor(() => expect(preview()?.textContent).toContain('Awa'))
+    expect(preview()?.textContent?.toLowerCase()).toContain('koné')
+  })
+
+  it('Ctrl+Entrée dans Expérience ajoute une expérience vide avec le focus dedans', async () => {
+    await openEditor()
+    const add = screen.getByRole('button', { name: /ajouter une expérience/i })
+    fireEvent.click(add)
+    const first = await screen.findAllByLabelText('Poste')
+    expect(first).toHaveLength(1)
+    first[0].focus()
+    fireEvent.keyDown(first[0], { key: 'Enter', ctrlKey: true })
+    const roles = await screen.findAllByLabelText('Poste')
+    expect(roles).toHaveLength(2)
+    expect((roles[1] as HTMLInputElement).value).toBe('')
+    await waitFor(() => expect(document.activeElement).toBe(roles[1]))
+  })
+
+  it('sauvegarde 500 ms après la dernière frappe', async () => {
+    const cv = await openEditor()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'A' } })
+    act(() => vi.advanceTimersByTime(300))
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'Awa' } })
+    act(() => vi.advanceTimersByTime(499))
+    expect((await getCV(cv.id))?.identity.firstName).toBe('')
+    act(() => vi.advanceTimersByTime(1))
+    await vi.waitFor(async () => expect((await getCV(cv.id))?.identity.firstName).toBe('Awa'))
+  })
+
+  it('limite le profil à 600 caractères avec un compteur', async () => {
+    await openEditor()
+    const profil = screen.getByLabelText('Profil') as HTMLTextAreaElement
+    expect(profil.maxLength).toBe(600)
+    fireEvent.change(profil, { target: { value: 'x'.repeat(700) } })
+    expect(profil.value).toHaveLength(600)
+    expect(screen.getByText('600 / 600')).toBeTruthy()
+  })
+
+  it('Alt+3 va à la rubrique Formation ; Ctrl+P imprime ; Ctrl+S exporte en PDF', async () => {
+    await openEditor()
+    const spy = vi.spyOn(pdf, 'exportPdf').mockImplementation(() => {})
+    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+    fireEvent.keyDown(window, { key: '3', code: 'Digit3', altKey: true })
+    expect(document.activeElement?.closest('[data-section]')?.getAttribute('data-section')).toBe('formation')
+    fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
+    expect(print).toHaveBeenCalled()
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    expect(spy).toHaveBeenCalled()
+  })
+
+  it('montre le badge Compatible ATS et change de modèle', async () => {
+    const cv = await openEditor()
+    expect(screen.getAllByText('Compatible ATS').length).toBeGreaterThanOrEqual(3)
+    fireEvent.click(screen.getByRole('radio', { name: /Moderne/ }))
+    await waitFor(async () => expect((await getCV(cv.id))?.templateId).toBe('moderne'), { timeout: 2000 })
+  })
+})
