@@ -62,7 +62,7 @@ export default function App() {
       />
     )
   else screen = <Editor key={`${cvId}-${round}`} cvId={cvId} onBack={() => setCvId(null)} onGuided={() => setGuided(true)}
-      onImport={() => { setHighlight(undefined); setImporting(true) }} highlight={highlight} />
+      onImport={() => { setHighlight(undefined); setImporting(true) }} onOpenCv={open} highlight={highlight} />
   return (
     <>
       <AiNotices onOpen={open} />

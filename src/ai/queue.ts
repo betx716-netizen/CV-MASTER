@@ -5,8 +5,9 @@ import { sendAi } from './client'
 import { mergeParsed } from './merge'
 import { emitAiResult } from './events'
 import { addAiNotice } from './notices'
+import { applyTailor, parseTailorResult, tailorLabel } from '../tailor/apply'
 
-const LABELS = { rephrase: 'Rendu pro (IA)', tailor_to_offer: 'Adapté (IA)' } as const
+const LABELS = { rephrase: 'Rendu pro (IA)' } as const
 const str = (x: unknown) => (typeof x === 'string' ? x : '')
 
 /** Applique un texte reformulé : remplace le texte d'origine où il apparaît, sinon le met en profil. */
@@ -26,12 +27,19 @@ function applyRephrase(cv: CV, original: string, text: string): CV {
 async function saveAsVersion(job: { kind: 'rephrase' | 'tailor_to_offer'; cvId: string; payload: unknown }, result: unknown): Promise<void> {
   const cv = await getCV(job.cvId)
   if (!cv) return
-  const r = (result ?? {}) as Record<string, unknown>
-  const changed: CV =
-    job.kind === 'rephrase'
-      ? applyRephrase(cv, str((job.payload as Record<string, unknown> | null)?.text), str(r.text))
-      : { ...cv, profile: str(r.profile) || cv.profile, skills: Array.isArray(r.skills) ? r.skills.filter((x): x is string => typeof x === 'string') : cv.skills }
-  const version = await createVersion(changed, LABELS[job.kind])
+  let changed: CV
+  let label: string
+  if (job.kind === 'rephrase') {
+    const r = (result ?? {}) as Record<string, unknown>
+    changed = applyRephrase(cv, str((job.payload as Record<string, unknown> | null)?.text), str(r.text))
+    label = LABELS.rephrase
+  } else {
+    const tailored = parseTailorResult(result)
+    if (!tailored) return // réponse inutilisable : rien n'est créé, l'original reste intact
+    changed = applyTailor(cv, tailored)
+    label = tailorLabel(str((job.payload as Record<string, unknown> | null)?.title))
+  }
+  const version = await createVersion(changed, label)
   await addAiNotice({ cvId: cv.id, versionId: version.id, label: version.label, at: new Date().toISOString() })
 }
 

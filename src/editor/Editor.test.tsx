@@ -197,3 +197,28 @@ describe('Editor – import', () => {
     expect(missions.classList.contains('field-imported')).toBe(false)
   })
 })
+
+describe('Editor — versions et adaptation à une offre', () => {
+  it('sélecteur de versions : libellés, version en cours, bascule vers l’original', async () => {
+    const v1 = emptyCV('c1')
+    await saveCV(v1)
+    const v2 = await cvs.createVersion(v1, 'Adapté : Caissière')
+    const onOpenCv = vi.fn()
+    render(<Editor cvId={v2.id} onOpenCv={onOpenCv} />)
+    const select = (await screen.findByLabelText('Version du CV')) as HTMLSelectElement
+    expect(select.value).toBe(v2.id)
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['V1 · Version 1', 'V2 · Adapté : Caissière (en cours)'])
+    fireEvent.change(select, { target: { value: v1.id } })
+    expect(onOpenCv).toHaveBeenCalledWith(v1.id)
+  })
+
+  it('pas de sélecteur avec une seule version ; « Adapter à une offre » ouvre le panneau', async () => {
+    const cv = emptyCV('c1')
+    await saveCV(cv)
+    render(<Editor cvId={cv.id} onOpenCv={vi.fn()} />)
+    await screen.findByLabelText('Prénom')
+    expect(screen.queryByLabelText('Version du CV')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Adapter à une offre' }))
+    expect(await screen.findByLabelText("Texte de l'offre")).toBeTruthy()
+  })
+})

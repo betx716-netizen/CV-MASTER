@@ -49,11 +49,21 @@ describe('flushQueue — résultats rephrase / tailor', () => {
     cv.skills = ['Excel', 'Accueil']
     await saveCV(cv)
     await queued('tailor_to_offer', { cv, offer: 'Caissière' }, cv.id)
-    vi.stubGlobal('fetch', ok({ profile: 'Caissière fiable', skills: ['Accueil'] }))
+    vi.stubGlobal('fetch', ok({ keywords: ['Accueil'], cv: { profile: 'Caissière fiable', skills: ['Accueil'] } }))
     await flushQueue()
     const [v1, v2] = await listVersions('c1')
     expect(v1.skills).toEqual(['Excel', 'Accueil'])
     expect(v2).toMatchObject({ label: 'Adapté (IA)', profile: 'Caissière fiable', skills: ['Accueil'] })
+  })
+
+  it('tailor_to_offer : le titre de l’offre donne le libellé « Adapté : titre »', async () => {
+    const cv = emptyCV('c1')
+    cv.skills = ['Excel']
+    await saveCV(cv)
+    await queued('tailor_to_offer', { cv, offer: 'Caissière', title: 'Caissière Prosuma' }, cv.id)
+    vi.stubGlobal('fetch', ok({ keywords: ['Caissière'], cv: { profile: 'p', skills: ['Excel'] } }))
+    await flushQueue()
+    expect((await listVersions('c1'))[1].label).toBe('Adapté : Caissière Prosuma')
   })
 })
 

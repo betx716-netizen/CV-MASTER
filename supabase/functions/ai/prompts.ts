@@ -34,6 +34,11 @@ export function sourceText(action: AiAction, input: unknown): string {
   }
 }
 
+/** Texte de l'offre d'emploi (tailor_to_offer) : les mots-clés renvoyés doivent en provenir. */
+export function offerText(action: AiAction, input: unknown): string {
+  return action === 'tailor_to_offer' ? asStr(asObj(input).offer) : ''
+}
+
 /** Construit le corps generateContent. Lève si l'entrée est inutilisable. */
 export function buildGeminiBody(action: AiAction, input: unknown): GeminiBody {
   const i = asObj(input)
@@ -65,7 +70,7 @@ export function buildGeminiBody(action: AiAction, input: unknown): GeminiBody {
       const offer = asStr(i.offer)
       if (!offer.trim() || !i.cv) throw new Error('missing offer or cv')
       parts = [{
-        text: `${RULES}\n\nAdapte ce CV à l'offre : réécris le profil (3 phrases maximum) et choisis puis ordonne les compétences les plus pertinentes PARMI celles du CV uniquement. Renvoie {"profile":"","skills":[""]}.\n\nCV :\n${JSON.stringify(i.cv)}\n\nOffre :\n"""${offer}"""`,
+        text: `${RULES}\n\nAdapte ce CV à l'offre. 1) Relève les mots-clés importants de l'offre (compétences, outils, métiers, 15 maximum), recopiés tels qu'ils apparaissent dans l'offre. 2) Réécris le profil (3 phrases maximum) en reprenant ces mots-clés UNIQUEMENT s'ils correspondent à ce que le CV montre déjà. 3) Choisis puis ordonne les compétences les plus pertinentes PARMI celles du CV uniquement. Renvoie {"keywords":[""],"cv":{"profile":"","skills":[""]}}.\n\nCV :\n${JSON.stringify(i.cv)}\n\nOffre :\n"""${offer}"""`,
       }]
       break
     }

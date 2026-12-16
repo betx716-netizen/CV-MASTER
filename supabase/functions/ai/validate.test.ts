@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { inSource, normalize, validateOutput } from './validate'
-import { buildGeminiBody, geminiText, sourceText } from './prompts'
+import { buildGeminiBody, geminiText, offerText, sourceText } from './prompts'
 
 const source = `Kouassi Awa, caissière chez Prosuma (Abidjan) de 2019 à 2022.
 BTS Gestion Commerciale, IUPA, 2018. Compétences : Excel, accueil client.`
@@ -46,10 +46,21 @@ describe('validateOutput', () => {
   it('parse_image : schéma seul (pas de texte source)', () => {
     expect(validateOutput('parse_image', good, '').ok).toBe(true)
   })
-  it('tailor_to_offer : compétences prises dans le CV seulement', () => {
+  it('tailor_to_offer : { keywords, cv } avec compétences prises dans le CV seulement', () => {
     const cvSkills = sourceText('tailor_to_offer', { cv: { skills: ['Excel', 'Accueil client'] }, offer: 'o' })
-    expect(validateOutput('tailor_to_offer', { profile: 'p', skills: ['accueil client', 'Excel'] }, cvSkills).ok).toBe(true)
-    expect(validateOutput('tailor_to_offer', { profile: 'p', skills: ['Python'] }, cvSkills).ok).toBe(false)
+    const offer = 'Nous cherchons une caissière : accueil client, maîtrise d’Excel, gestion de caisse.'
+    expect(offerText('tailor_to_offer', { cv: {}, offer })).toBe(offer)
+    const okOut = { keywords: ['accueil client', 'Excel', 'gestion de caisse'], cv: { profile: 'p', skills: ['accueil client', 'Excel'] } }
+    expect(validateOutput('tailor_to_offer', okOut, cvSkills, offer)).toEqual({ ok: true, value: okOut })
+    const bad = { keywords: ['Excel'], cv: { profile: 'p', skills: ['Python'] } }
+    expect(validateOutput('tailor_to_offer', bad, cvSkills, offer).ok).toBe(false)
+    expect(validateOutput('tailor_to_offer', { profile: 'p', skills: ['Excel'] }, cvSkills, offer).ok).toBe(false)
+  })
+  it('tailor_to_offer : mots-clés absents de l’offre écartés ; aucun mot-clé valable = refus', () => {
+    const offer = 'Caissière, accueil client'
+    const out = { keywords: ['accueil client', 'Python'], cv: { profile: 'p', skills: [] } }
+    expect(validateOutput('tailor_to_offer', out, '', offer)).toEqual({ ok: true, value: { keywords: ['accueil client'], cv: { profile: 'p', skills: [] } } })
+    expect(validateOutput('tailor_to_offer', { ...out, keywords: ['Python'] }, '', offer).ok).toBe(false)
   })
   it('rephrase : renvoie le texte', () => {
     expect(validateOutput('rephrase', '{"text":"Gestion de la caisse"}', 'caisse')).toEqual({ ok: true, value: { text: 'Gestion de la caisse' } })

@@ -14,7 +14,7 @@ export type ParsedCv = {
   interests: string[]
 }
 export type RephraseOutput = { text: string }
-export type TailorOutput = { profile: string; skills: string[] }
+export type TailorOutput = { keywords: string[]; cv: { profile: string; skills: string[] } }
 
 export type Validation = { ok: true; value: unknown } | { ok: false; error: string }
 
@@ -94,8 +94,9 @@ function parseCvShape(raw: unknown): ParsedCv | string {
 /**
  * Valide la sortie brute de Gemini (texte JSON ou objet déjà parsé).
  * `source` est le texte fourni par l'opérateur ; vide pour parse_image (rien à comparer).
+ * `offer` : texte de l'offre, d'où doivent venir les mots-clés de tailor_to_offer.
  */
-export function validateOutput(action: AiAction, raw: unknown, source: string): Validation {
+export function validateOutput(action: AiAction, raw: unknown, source: string, offer = ''): Validation {
   let data: unknown = raw
   if (isStr(raw)) {
     try {
@@ -123,10 +124,14 @@ export function validateOutput(action: AiAction, raw: unknown, source: string): 
       return { ok: true, value: { text: data.text } satisfies RephraseOutput }
     }
     case 'tailor_to_offer': {
-      if (!isObj(data) || !isStr(data.profile) || !strArr(data.skills)) return { ok: false, error: 'schema: tailor' }
+      const cv = isObj(data) ? data.cv : undefined
+      if (!isObj(data) || !strArr(data.keywords) || !isObj(cv) || !isStr(cv.profile) || !strArr(cv.skills)) return { ok: false, error: 'schema: tailor' }
       // Adapter = choisir et ordonner les compétences existantes, jamais en ajouter.
-      for (const s of data.skills) if (!inSource(s, source)) return { ok: false, error: `invented skill: ${s}` }
-      return { ok: true, value: { profile: data.profile, skills: data.skills } satisfies TailorOutput }
+      for (const s of cv.skills) if (!inSource(s, source)) return { ok: false, error: `invented skill: ${s}` }
+      // Mots-clés : seulement ceux de l'offre (ils ne servent qu'au score, jamais ajoutés au CV).
+      const keywords = data.keywords.filter((k) => k.trim() !== '' && inSource(k, offer))
+      if (keywords.length === 0) return { ok: false, error: 'no keyword from offer' }
+      return { ok: true, value: { keywords, cv: { profile: cv.profile, skills: cv.skills } } satisfies TailorOutput }
     }
   }
 }

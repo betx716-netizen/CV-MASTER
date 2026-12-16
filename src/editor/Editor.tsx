@@ -1,7 +1,8 @@
 import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CV } from '../domain/cv'
 import { exportPdf } from '../export/exportPdf'
-import { getCV, saveCV } from '../store/cvs'
+import { getCV, listVersions, saveCV } from '../store/cvs'
+import { TailorPanel } from '../tailor/TailorPanel'
 import { SECTION_TITLES, type TitledSection } from '../templates/ats'
 import { CvDocument } from '../templates/CvDocument'
 import { HighlightContext } from './sections/Field'
@@ -28,15 +29,25 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
 /** Durée pendant laquelle les champs remplis par un import restent surlignés. */
 export const HIGHLIGHT_MS = 5000
 
-type Props = { cvId: string; onBack?: () => void; onGuided?: () => void; onImport?: () => void; highlight?: string[] }
+type Props = {
+  cvId: string
+  onBack?: () => void
+  onGuided?: () => void
+  onImport?: () => void
+  /** Ouvre une autre version du même client (sélecteur de versions, version adaptée). */
+  onOpenCv?: (cvId: string) => void
+  highlight?: string[]
+}
 
 /** Formulaire à gauche, aperçu A4 en direct à droite, sauvegarde automatique. */
-export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
+export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }: Props) {
   const [cv, setCv] = useState<CV | null>(null)
   const [missing, setMissing] = useState(false)
   const [status, setStatus] = useState<SaveStatus>('saved')
   const [retry, setRetry] = useState(0)
   const [fitOnePage, setFitOnePage] = useState(false)
+  const [tailoring, setTailoring] = useState(false)
+  const [versions, setVersions] = useState<CV[]>([])
   const formRef = useRef<HTMLDivElement>(null)
   const current = useRef<TitledSection | 'identite'>('identite')
   const pendingFocus = useRef<string | null>(null)
@@ -60,6 +71,16 @@ export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
       alive = false
     }
   }, [cvId])
+
+  const clientId = cv?.clientId
+  useEffect(() => {
+    if (!clientId) return
+    let alive = true
+    void listVersions(clientId).then((v) => alive && setVersions(v))
+    return () => {
+      alive = false
+    }
+  }, [clientId])
 
   const flush = useCallback(async () => {
     const next = unsaved.current
@@ -175,6 +196,12 @@ export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [addItem, goToSection])
 
+  /** Enregistre la saisie en cours avant que l'IA relise le CV en base. */
+  const openTailor = useCallback(async () => {
+    await flush()
+    if (mounted.current) setTailoring(true)
+  }, [flush])
+
   const preview = useDeferredValue(cv)
   const loaded = cv !== null && preview !== null // le formulaire n'est affiché que dans ce cas
   // Champs remplis par un import : surbrillance ~5 s (chemins des champs, voir import/changed.ts).
@@ -209,6 +236,14 @@ export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
         <span role="status" className={`text-xs ${status === 'error' ? 'font-medium text-red-600' : 'text-slate-500'}`}>
           {STATUS_TEXT[status]}
         </span>
+        {onOpenCv && versions.length > 1 && (
+          <select aria-label="Version du CV" value={cv.id} onChange={(e) => e.target.value !== cv.id && onOpenCv(e.target.value)}
+            className="max-w-48 truncate rounded-md border border-blue-700 bg-blue-50 px-2 py-1 text-sm font-medium text-blue-900">
+            {versions.map((v) => (
+              <option key={v.id} value={v.id}>{`V${v.version} · ${v.label}${v.id === cv.id ? ' (en cours)' : ''}`}</option>
+            ))}
+          </select>
+        )}
         <div className="ml-auto flex gap-2">
           {onGuided && (
             <button type="button" onClick={onGuided}
@@ -222,6 +257,12 @@ export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
               Importer
             </button>
           )}
+          {onOpenCv && (
+            <button type="button" onClick={() => void openTailor()}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
+              Adapter à une offre
+            </button>
+          )}
           <button type="button" onClick={() => window.print()} title="Ctrl+P"
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
             Imprimer
@@ -232,6 +273,13 @@ export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
           </button>
         </div>
       </header>
+      {tailoring && onOpenCv && (
+        <div className="no-print fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-6">
+          <div className="w-full max-w-xl">
+            <TailorPanel cvId={cvId} onOpen={(id) => { setTailoring(false); onOpenCv(id) }} onClose={() => setTailoring(false)} />
+          </div>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1">
         <HighlightContext.Provider value={active}>
         <div ref={formRef} onFocus={onFocus} className="no-print flex w-[46%] min-w-[420px] flex-col gap-3 overflow-y-auto p-4">
