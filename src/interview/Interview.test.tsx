@@ -70,10 +70,14 @@ describe('Interview', () => {
     await answer(/déjà travaillé/i, 'Oui')
     await answer(/quel était ton poste/i, 'Caissière')
     await answer(/où (as-tu|tu as) travaillé|entreprise/i, 'Prosuma')
+    await answer(/commencé en quelle année/i, '2021')
+    await answer(/tu y es toujours/i, '2023')
     await answer(/qu'est-ce que tu faisais/i, "Encaisser; accueillir les clients")
     await answer(/autre expérience/i, 'Oui')
     await answer(/quel était ton poste/i, 'Vendeuse')
     await answer(/où (as-tu|tu as) travaillé|entreprise/i, 'Marché')
+    await answer(/commencé en quelle année/i, '2023')
+    await answer(/tu y es toujours/i, 'Oui, toujours')
     await answer(/qu'est-ce que tu faisais/i, 'Vendre des habits')
     await answer(/autre expérience/i, 'Non')
     await answer(/qu'est-ce que tu sais faire/i, '')
@@ -82,8 +86,8 @@ describe('Interview', () => {
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
     const saved = (await getCV(cv.id))!
     expect(saved.experiences).toHaveLength(2)
-    expect(saved.experiences[0]).toMatchObject({ role: 'Caissière', company: 'Prosuma', bullets: ['Encaisser', 'accueillir les clients'] })
-    expect(saved.experiences[1]).toMatchObject({ role: 'Vendeuse', company: 'Marché', bullets: ['Vendre des habits'] })
+    expect(saved.experiences[0]).toMatchObject({ role: 'Caissière', company: 'Prosuma', start: '2021', end: '2023', bullets: ['Encaisser', 'accueillir les clients'] })
+    expect(saved.experiences[1]).toMatchObject({ role: 'Vendeuse', company: 'Marché', start: '2023', end: null, bullets: ['Vendre des habits'] })
   })
 
   it('Entrée sur une réponse vide passe la question sans rien écrire', async () => {

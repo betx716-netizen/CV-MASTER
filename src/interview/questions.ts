@@ -8,6 +8,8 @@ export type QuestionField =
   | 'education.year'
   | 'experience.role'
   | 'experience.company'
+  | 'experience.start'
+  | 'experience.end'
   | 'experience.bullets'
   | 'skills'
   | 'languages'
@@ -39,6 +41,14 @@ export const questions: Question[] = [
   { id: 'a-travaille', ask: 'Tu as déjà travaillé, même un petit boulot ?', field: 'gate.worked', yesNo: true },
   { id: 'exp-poste', ask: 'Quel était ton poste ?', field: 'experience.role', skipIf: (_, g) => g.worked === false },
   { id: 'exp-lieu', ask: 'Où tu as travaillé ? (nom de l\'entreprise ou du lieu)', field: 'experience.company', skipIf: (_, g) => g.worked === false },
+  { id: 'exp-debut', ask: 'Tu as commencé en quelle année ?', field: 'experience.start', placeholder: '2022', skipIf: (_, g) => g.worked === false },
+  {
+    id: 'exp-fin',
+    ask: 'Tu y es toujours ? Sinon, tu as arrêté en quelle année ?',
+    field: 'experience.end',
+    placeholder: 'Toujours, ou 2024',
+    skipIf: (_, g) => g.worked === false,
+  },
   {
     id: 'exp-taches',
     ask: 'Qu\'est-ce que tu faisais là-bas ?',
@@ -99,10 +109,17 @@ export function applyAnswer(cv: CV, q: Question, raw: string, cursor: Cursor): C
     }
     case 'experience.role':
     case 'experience.company':
+    case 'experience.start':
+    case 'experience.end':
     case 'experience.bullets': {
       const id = cursor.experienceId
       const patch =
-        q.field === 'experience.role' ? { role: value } : q.field === 'experience.company' ? { company: value } : { bullets: splitList(value, /[;\n]/) }
+        q.field === 'experience.role' ? { role: value }
+        : q.field === 'experience.company' ? { company: value }
+        : q.field === 'experience.start' ? { start: value }
+        // « oui », « toujours »… = poste en cours (end = null) ; sinon l'année d'arrêt.
+        : q.field === 'experience.end' ? { end: /^(oui|toujours|encore|yes)\b/i.test(value) ? null : value }
+        : { bullets: splitList(value, /[;\n]/) }
       const exists = cv.experiences.some((e) => e.id === id)
       const experiences = exists
         ? cv.experiences.map((e) => (e.id === id ? { ...e, ...patch } : e))
