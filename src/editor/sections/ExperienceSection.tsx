@@ -35,7 +35,7 @@ export function ExperienceSection({ items, onChange, onAdd }: Props) {
 function Bullets({ id, value, onChange }: { id: string; value: string[]; onChange: (v: string[]) => void }) {
   const imported = useImportedClass(`experiences.${id}.bullets`)
   return (
-    <label className="mt-2 flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-stone-400">
+    <label className="mt-2 flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-stone-600">
       Missions (une par ligne)
       <textarea
         rows={3}

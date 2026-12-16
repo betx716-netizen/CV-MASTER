@@ -2,7 +2,7 @@ import "fake-indexeddb/auto"
 import { beforeEach, describe, expect, it } from "vitest"
 import { emptyCV } from "../domain/cv"
 import { db } from "./db"
-import { createVersion, getCV, listVersions, saveCV } from "./cvs"
+import { createVersion, getCV, listCvSummaries, listVersions, saveCV } from "./cvs"
 
 beforeEach(async () => {
   await db.cvs.clear()
@@ -71,5 +71,16 @@ describe("cvs", () => {
     const b = await createVersion(orig, "Pour MTN")
     expect([a.version, b.version]).toEqual([2, 3])
     expect(b.parentId).toBe(orig.id)
+  })
+})
+
+describe("cvs : résumés du tableau de bord", () => {
+  it("ne renvoie que client, date et modèle (ancien id converti), sans photo", async () => {
+    const cv = emptyCV("c1")
+    cv.identity.photo = "data:image/jpeg;base64,AAAA"
+    await db.cvs.put({ ...cv, templateId: "classique" })
+    const [s] = await listCvSummaries()
+    expect(Object.keys(s).sort()).toEqual(["clientId", "templateId", "updatedAt"])
+    expect(s).toEqual({ clientId: "c1", updatedAt: cv.updatedAt, templateId: "minimalist" })
   })
 })

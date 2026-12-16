@@ -95,11 +95,11 @@ export function AdminPage({ onBack }: { onBack: () => void }) {
         </div>
         <dl className="ml-auto flex gap-3">
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5">
-            <dt className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">Cybers</dt>
+            <dt className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Cybers</dt>
             <dd className="text-xl font-black text-white">{rows.length}</dd>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5">
-            <dt className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">Abonnements actifs</dt>
+            <dt className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">Abonnements actifs</dt>
             <dd className="text-xl font-black text-[#C9A84C]">{active}</dd>
           </div>
         </dl>
@@ -113,11 +113,11 @@ export function AdminPage({ onBack }: { onBack: () => void }) {
           <label className="flex flex-col gap-2"><span className={label}>Nom du cyber</span>
             <input value={name} onChange={(e) => setName(e.target.value)} required className={inputDark} />
           </label>
-          <label className="flex flex-col gap-2"><span className={label}>Email de connexion</span>
+          <label className="flex flex-col gap-2"><span className={label}>E-mail de connexion</span>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className={inputDark} />
           </label>
           <button type="submit" disabled={busy} className={`${btnGold} self-end py-3`}>Créer</button>
-          <p className="text-xs text-stone-400 sm:col-span-3">Créez d'abord le compte (email + mot de passe) dans Supabase, puis liez-le ici.</p>
+          <p className="text-xs text-stone-400 sm:col-span-3">Créez d'abord le compte (e-mail + mot de passe) dans Supabase, puis liez-le ici.</p>
         </form>
       )}
 
@@ -125,7 +125,7 @@ export function AdminPage({ onBack }: { onBack: () => void }) {
 
       <div className="overflow-x-auto rounded-3xl border border-white/10 bg-white/[0.03]">
         <table className="w-full text-left text-sm">
-          <thead className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">
+          <thead className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">
             <tr><th className="px-5 py-4">Cyber</th><th className="px-5 py-4">Compte</th><th className="px-5 py-4">Payé jusqu'au</th><th className="px-5 py-4">IA aujourd'hui</th><th className="px-5 py-4" /></tr>
           </thead>
           <tbody>
@@ -159,7 +159,7 @@ export function AdminPage({ onBack }: { onBack: () => void }) {
               </tr>
               )
             })}
-            {rows.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-stone-500">Aucun cyber pour le moment</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-stone-400">Aucun cyber pour le moment</td></tr>}
           </tbody>
         </table>
       </div>

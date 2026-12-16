@@ -77,15 +77,15 @@ export function TailorPanel({ cvId, onOpen, onClose }: Props) {
           <button type="button" onClick={onClose} aria-label="Fermer" className="ml-auto rounded-full bg-stone-100 p-2 text-stone-600 transition hover:bg-stone-200"><X size={18} aria-hidden="true" /></button>
         )}
       </div>
-      <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-400">
+      <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-600">
         Titre de l'offre
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Facultatif — sinon, première ligne de l'offre" className={field} />
       </label>
-      <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-400">
+      <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-600">
         Texte de l'offre
         <textarea value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Collez ici l'annonce complète" className={`${field} h-48`} />
       </label>
-      <p className="text-xs leading-relaxed text-stone-500">L'IA reformule le profil et les puces d'expérience avec les mots de l'offre, et ordonne les compétences déjà présentes. Rien n'est inventé, l'original reste intact.</p>
+      <p className="text-xs leading-relaxed text-stone-600">L'IA reformule le profil et les puces d'expérience avec les mots de l'offre, et ordonne les compétences déjà présentes. Rien n'est inventé, l'original reste intact.</p>
       <button type="button" disabled={busy} onClick={() => void run()}
         className={`${btnGold} self-start`}>
         {busy ? 'Adaptation…' : 'Adapter le CV'}

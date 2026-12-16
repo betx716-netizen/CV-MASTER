@@ -28,7 +28,7 @@ type Props = {
 export function Field({ label, value, onChange, placeholder, type = 'text', className = '', focusId, path }: Props) {
   const imported = useImportedClass(path)
   return (
-    <label className={`flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-stone-400 ${className}`}>
+    <label className={`flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-stone-600 ${className}`}>
       {label}
       <input
         type={type}
@@ -49,7 +49,7 @@ export function Section({ id, title, hint, children }: { id: string; title: stri
         <h2 className="flex items-center gap-2 text-sm font-black uppercase italic tracking-tight text-[#1B3A5C]">
           <span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#C9A84C] to-[#9A7B2C]" />{title}
         </h2>
-        {hint && <span className="text-[10px] font-medium text-stone-400">{hint}</span>}
+        {hint && <span className="text-[10px] font-medium text-stone-600">{hint}</span>}
       </div>
       {children}
     </section>

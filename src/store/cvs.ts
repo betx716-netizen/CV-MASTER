@@ -1,4 +1,4 @@
-import { normalizeCV, type CV } from "../domain/cv"
+import { migrateTemplateId, normalizeCV, type CV } from "../domain/cv"
 import { db } from "./db"
 
 export async function saveCV(cv: CV): Promise<void> {
@@ -31,4 +31,16 @@ export async function createVersion(from: CV, label: string): Promise<CV> {
   }
   await db.cvs.add(next)
   return next
+}
+
+/** Résumé léger d'un CV pour le tableau de bord (sans photo ni contenu). */
+export type CvSummary = { clientId: string; updatedAt: string; templateId: string }
+
+/** Parcourt les CV en ne gardant que les champs utiles : pas de photos en mémoire. */
+export async function listCvSummaries(): Promise<CvSummary[]> {
+  const out: CvSummary[] = []
+  await db.cvs.each((cv) => {
+    out.push({ clientId: cv.clientId, updatedAt: cv.updatedAt, templateId: migrateTemplateId(cv.templateId) })
+  })
+  return out
 }

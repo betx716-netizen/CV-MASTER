@@ -245,7 +245,7 @@ describe('Editor — versions et adaptation à une offre', () => {
     fireEvent.change(await screen.findByLabelText('Qualité'), { target: { value: 'Sérieux' } })
     fireEvent.change(screen.getByLabelText('Format du papier'), { target: { value: 'A3' } })
     fireEvent.change(screen.getByLabelText('Taille du texte'), { target: { value: '1.1' } })
-    expect(screen.getByText('Outils informatiques & logiciels')).toBeTruthy()
+    expect(screen.getAllByText('Outils informatiques').length).toBeGreaterThan(0)
     await waitFor(async () => {
       const saved = (await getCV(cv.id))!
       expect(saved.identity.website).toBe('linkedin.com/in/awa')

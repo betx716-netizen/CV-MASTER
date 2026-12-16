@@ -1,16 +1,16 @@
 import { AccountBar } from '../account/UsageBadge'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ChevronRight, FileText, Phone, Plus, Search, UserPlus, Users } from 'lucide-react'
-import { emptyCV, type CV } from '../domain/cv'
+import { emptyCV, migrateTemplateId } from '../domain/cv'
 import { createClient, searchClients } from '../store/clients'
-import { listVersions, saveCV } from '../store/cvs'
+import { listCvSummaries, listVersions, saveCV, type CvSummary } from '../store/cvs'
 import { db, type Client } from '../store/db'
-import { templates } from '../templates'
+import { getTemplate } from '../templates'
 import { DarkBackdrop, Logo, btnDark, btnGold, inputDark, label } from '../ui/brand'
 
 type Props = { onOpenCv: (cvId: string) => void }
 
-const templateName = (id?: string) => templates.find((t) => t.id === id)?.name
+const templateName = (id?: string) => (id ? getTemplate(migrateTemplateId(id)).meta.name : undefined)
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
 const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
 
@@ -18,7 +18,7 @@ const initials = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2
 export function ClientsPage({ onOpenCv }: Props) {
   const [q, setQ] = useState('')
   const [clients, setClients] = useState<Client[]>([])
-  const [cvs, setCvs] = useState<CV[]>([])
+  const [cvs, setCvs] = useState<CvSummary[]>([])
   const [total, setTotal] = useState(0)
   const [creating, setCreating] = useState(false)
   const [fullName, setFullName] = useState('')
@@ -34,7 +34,7 @@ export function ClientsPage({ onOpenCv }: Props) {
 
   useEffect(() => {
     let alive = true
-    void db.cvs.toArray().then((all) => alive && setCvs(all))
+    void listCvSummaries().then((all) => alive && setCvs(all))
     void db.clients.count().then((n) => alive && setTotal(n))
     return () => {
       alive = false
@@ -43,7 +43,7 @@ export function ClientsPage({ onOpenCv }: Props) {
 
   /** Dernière version de chaque client (date et modèle affichés sur sa carte). */
   const latestByClient = useMemo(() => {
-    const m = new Map<string, CV>()
+    const m = new Map<string, CvSummary>()
     for (const cv of cvs) {
       const cur = m.get(cv.clientId)
       if (!cur || cv.updatedAt > cur.updatedAt) m.set(cv.clientId, cv)
@@ -116,14 +116,14 @@ export function ClientsPage({ onOpenCv }: Props) {
         )}
 
         <div className="relative mt-8">
-          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-500" aria-hidden="true" />
+          <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-stone-400" aria-hidden="true" />
           <input type="search" aria-label="Rechercher un client" placeholder="Rechercher par nom ou téléphone"
             value={q} onChange={(e) => setQ(e.target.value)} className={`${inputDark} pl-11`} />
         </div>
 
         {clients.length === 0 ? (
           q ? (
-            <p className="py-16 text-center text-sm text-stone-500">Aucun client trouvé.</p>
+            <p className="py-16 text-center text-sm text-stone-400">Aucun client trouvé.</p>
           ) : (
             <div className="mt-6 flex flex-col items-center rounded-3xl border border-dashed border-white/15 px-6 py-16 text-center">
               <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-[#C9A84C] to-[#9A7B2C] text-black shadow-[0_20px_50px_rgba(201,168,76,0.25)]">
@@ -152,7 +152,7 @@ export function ClientsPage({ onOpenCv }: Props) {
                       <span className="flex items-center gap-1.5 text-sm text-stone-400">
                         {c.phone && <><Phone size={12} aria-hidden="true" />{c.phone}</>}
                       </span>
-                      <span className="flex items-center gap-2 text-[11px] text-stone-500">
+                      <span className="flex items-center gap-2 text-[11px] text-stone-400">
                         Modifié le {fmtDate(cv?.updatedAt ?? c.updatedAt)}
                         {templateName(cv?.templateId) && (
                           <span className="rounded-full border border-[#C9A84C]/30 px-2 py-px font-bold uppercase tracking-wider text-[#C9A84C]">
@@ -178,7 +178,7 @@ function Kpi({ icon, name, value }: { icon: React.ReactNode; name: string; value
     <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5">
       <span className="text-[#C9A84C]" aria-hidden="true">{icon}</span>
       <div>
-        <dt className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-500">{name}</dt>
+        <dt className="text-[10px] font-black uppercase tracking-[0.2em] text-stone-400">{name}</dt>
         <dd className="text-xl font-black leading-tight text-white">{value}</dd>
       </div>
     </div>

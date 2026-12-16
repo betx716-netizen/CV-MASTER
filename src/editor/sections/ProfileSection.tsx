@@ -7,7 +7,7 @@ export function ProfileSection({ value, onChange }: { value: string; onChange: (
   const imported = useImportedClass('profile')
   return (
     <Section id="profil" title={SECTION_TITLES.profil} hint="Alt+1">
-      <label className="flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-stone-400">
+      <label className="flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-stone-600">
         <span className="sr-only">{SECTION_TITLES.profil}</span>
         <textarea
           aria-label={SECTION_TITLES.profil}

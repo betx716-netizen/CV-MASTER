@@ -234,7 +234,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
   }, [loaded, highlight])
 
   if (missing) return <p className="min-h-screen bg-[#050505] p-8 text-stone-400">CV introuvable.</p>
-  if (!cv || !preview) return <p className="min-h-screen bg-[#050505] p-8 text-xs font-black uppercase tracking-[0.3em] text-stone-500">Chargement…</p>
+  if (!cv || !preview) return <p className="min-h-screen bg-[#050505] p-8 text-xs font-black uppercase tracking-[0.3em] text-stone-400">Chargement…</p>
 
   const onFocus = (e: React.FocusEvent) => {
     const s = (e.target as HTMLElement).closest<HTMLElement>('[data-section]')?.dataset.section
@@ -255,7 +255,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
           <div className="min-w-0">
             <h1 className="truncate text-base font-black italic leading-tight tracking-tight text-white">
               {[cv.identity.firstName, cv.identity.lastName].filter(Boolean).join(' ') || 'Nouveau CV'}
-              <span className="ml-2 text-xs font-bold not-italic text-stone-500">{cv.label}</span>
+              <span className="ml-2 text-xs font-bold not-italic text-stone-400">{cv.label}</span>
             </h1>
             <span role="status" className={`flex items-center gap-1 text-[11px] font-semibold ${status === 'error' ? 'text-red-400' : status === 'saving' ? 'text-stone-400' : 'text-emerald-400'}`}>
               {STATUS_TEXT[status]}
@@ -299,7 +299,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
               <span className="truncate">Import et adaptation indisponibles : {aiOff}</span>
             </span>
           )}
-          <span className="ml-auto hidden text-[11px] text-stone-500 xl:inline">Alt+1…6 rubriques · Ctrl+Entrée ajouter · Ctrl+P imprimer</span>
+          <span className="ml-auto hidden text-[11px] text-stone-400 xl:inline">Alt+1…6 rubriques · Ctrl+Entrée ajouter · Ctrl+P imprimer</span>
         </div>
       </header>
       {tailoring && onOpenCv && (
@@ -318,7 +318,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
           <EducationSection items={cv.education} onChange={(education) => update((c) => ({ ...c, education }))} onAdd={() => addItem('formation')} />
           <TagsSection id="competences" title={SECTION_TITLES.competences} hint="Alt+4 · Ctrl+Entrée pour ajouter" itemLabel="Compétence"
             items={cv.skills} onChange={(skills) => update((c) => ({ ...c, skills }))} onAdd={() => addItem('competences')} />
-          <TagsSection id="outils" title="Outils informatiques & logiciels" hint="Ctrl+Entrée pour ajouter" itemLabel="Outil"
+          <TagsSection id="outils" title="Outils informatiques" hint="Ctrl+Entrée pour ajouter" itemLabel="Outil"
             items={cv.itTools} onChange={(itTools) => update((c) => ({ ...c, itTools }))}
             onAdd={() => { pendingFocus.current = `outils-${cv.itTools.length}`; update((c) => ({ ...c, itTools: [...c.itTools, ''] })) }} />
           <TagsSection id="qualites" title="Qualités" hint="Ctrl+Entrée pour ajouter" itemLabel="Qualité"
@@ -331,7 +331,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
             fitOnePage={fitOnePage} onFitOnePage={setFitOnePage} />
           <PageOptions paperSize={cv.paperSize} fontScale={cv.fontScale}
             onPaperSize={(paperSize) => update((c) => ({ ...c, paperSize }))} onFontScale={(fontScale) => update((c) => ({ ...c, fontScale }))} />
-          <p className="pb-4 text-xs text-stone-500">
+          <p className="pb-4 text-xs text-stone-400">
             Raccourcis : Alt+1 à 6 = rubriques · Ctrl+Entrée = ajouter · Ctrl+P = imprimer · Ctrl+S = PDF
           </p>
         </div>

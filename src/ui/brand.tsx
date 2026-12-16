@@ -26,7 +26,7 @@ export const inputLight =
 
 /** Champ sur fond sombre. */
 export const inputDark =
-  'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-500 focus:border-[#C9A84C] focus:ring-4 focus:ring-[#C9A84C]/15 font-medium normal-case tracking-normal'
+  'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-400 focus:border-[#C9A84C] focus:ring-4 focus:ring-[#C9A84C]/15 font-medium normal-case tracking-normal'
 
 /** Petit libellé en capitales espacées. */
 export const label = 'text-[11px] font-black uppercase tracking-[0.2em] text-stone-400'

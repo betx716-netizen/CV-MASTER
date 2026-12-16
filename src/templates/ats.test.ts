@@ -122,9 +122,9 @@ describe('CvDocument', () => {
     expect(inner.style.transform).toMatch(/^scale\(0\.9/)
   })
 
-  it('un modèle inconnu retombe sur le modèle Moderne, un ancien id sur son équivalent Magic CV', () => {
+  it('un modèle inconnu retombe sur le modèle par défaut (Exécutif), un ancien id sur son équivalent Magic CV', () => {
     const root = renderCv(withTemplate('inexistant'))
-    expect(root.querySelector('.cv-document > .a4-page')!.classList.contains('tpl-modern')).toBe(true)
+    expect(root.querySelector('.cv-document > .a4-page')!.classList.contains('tpl-executive')).toBe(true)
     cleanup()
     const old = renderCv(withTemplate('sobre'))
     expect(old.querySelector('.cv-document > .a4-page')!.classList.contains('tpl-minimalist')).toBe(true)

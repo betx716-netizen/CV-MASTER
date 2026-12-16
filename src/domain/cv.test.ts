@@ -78,12 +78,12 @@ describe('nouveaux champs Magic CV', () => {
 
   it('normalizeCV convertit les anciens modèles vers les modèles Magic CV', () => {
     const cases: Record<string, string> = {
-      classique: 'classic', sobre: 'minimalist', net: 'executive', moderne: 'modern',
+      classique: 'minimalist', sobre: 'minimalist', net: 'executive', moderne: 'modern',
       bicolonne: 'elegant', 'photo-gauche': 'classic', elegant: 'elegant', compact: 'compact',
     }
     for (const [old, now] of Object.entries(cases)) expect(normalizeCV({ ...emptyCV('c1'), templateId: old }).templateId).toBe(now)
     expect(normalizeCV({ ...emptyCV('c1'), templateId: 'technical' }).templateId).toBe('technical')
-    expect(normalizeCV({ ...emptyCV('c1'), templateId: 'inconnu' }).templateId).toBe('modern')
-    expect(emptyCV('c1').templateId).toBe('modern')
+    expect(normalizeCV({ ...emptyCV('c1'), templateId: 'inconnu' }).templateId).toBe('executive')
+    expect(emptyCV('c1').templateId).toBe('executive')
   })
 })

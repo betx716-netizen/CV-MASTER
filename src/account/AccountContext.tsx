@@ -113,7 +113,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     return { status, aiEnabled: aiOffReason === null, aiOffReason, subscription: sub, isAdmin, logout }
   }, [sub, now, verified, noCyber, isAdmin, logout])
 
-  if (!ready) return <div className="grid min-h-screen place-items-center bg-[#050505] text-xs font-black uppercase tracking-[0.3em] text-stone-500">Chargement…</div>
+  if (!ready) return <div className="grid min-h-screen place-items-center bg-[#050505] text-xs font-black uppercase tracking-[0.3em] text-stone-400">Chargement…</div>
   if (!loggedIn) {
     return <LoginPage notice={notice} onLoggedIn={() => { setLoggedIn(true); setVerified(true); void fetchIsAdmin().then(setIsAdmin); void getSubscription().then(setSub) }} />
   }
@@ -128,7 +128,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * État de l'abonnement : pastille discrète en bas à droite (ambre = à vérifier, rouge = expiré).
+ * État de l'abonnement : pastille discrète en bas à gauche (au-dessus du formulaire, jamais sur l'aperçu du CV) (ambre = à vérifier, rouge = expiré).
  * Rien pour un administrateur sans cyber, ni quand tout va bien.
  */
 function AccountStatus({ status, reason, grace }: { status: Account['status']; reason: string | null; grace: string | null }) {
@@ -137,7 +137,7 @@ function AccountStatus({ status, reason, grace }: { status: Account['status']; r
   const tone = red ? 'border-red-500/40 bg-[#1a0606]/95 text-red-100' : 'border-amber-400/40 bg-[#17120a]/95 text-amber-100'
   const dot = red ? 'bg-red-500' : 'bg-amber-400'
   return (
-    <div className="no-print pointer-events-none fixed bottom-4 right-4 z-40 flex max-w-sm flex-col items-end gap-2">
+    <div className="no-print pointer-events-none fixed bottom-4 left-4 z-40 flex max-w-sm flex-col items-start gap-2">
       {[reason, grace].filter(Boolean).map((text) => (
         <div key={text} role={text === grace ? 'status' : 'alert'}
           className={`pointer-events-auto flex items-start gap-2.5 rounded-2xl border px-4 py-2.5 text-xs font-semibold leading-snug shadow-[0_15px_40px_rgba(0,0,0,0.45)] backdrop-blur ${tone}`}>

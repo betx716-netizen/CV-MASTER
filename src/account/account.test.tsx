@@ -74,10 +74,10 @@ describe('connexion', () => {
     await db.meta.clear()
     h.signIn.mockResolvedValue({ error: { message: 'Invalid login credentials' } })
     mount()
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'a@b.ci' } })
+    fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'a@b.ci' } })
     fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'x' } })
     fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
-    expect(await screen.findByText('Email ou mot de passe incorrect')).toBeTruthy()
+    expect(await screen.findByText('E-mail ou mot de passe incorrect')).toBeTruthy()
   })
   it('champs vides : message sans appel réseau', async () => {
     h.session = null
@@ -175,7 +175,7 @@ describe('session hors ligne et états de repli', () => {
     h.cyber = { data: null, error: null }
     h.signIn.mockResolvedValue({ data: { user: { id: 'u1', email: 'a@b.ci' } }, error: null })
     mount()
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'a@b.ci' } })
+    fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'a@b.ci' } })
     fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'x' } })
     fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
     expect(await screen.findByText(MSG_NO_CYBER)).toBeTruthy()

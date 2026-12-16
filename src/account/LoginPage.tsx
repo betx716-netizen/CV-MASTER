@@ -53,7 +53,7 @@ export function LoginPage({ onLoggedIn, notice }: { onLoggedIn: () => void; noti
           <p className="mt-1 text-sm text-stone-400">Utilisez le compte de votre cyber.</p>
           <form onSubmit={submit} className="mt-7 flex flex-col gap-4">
             <label className="flex flex-col gap-2">
-              <span className={label}>Email</span>
+              <span className={label}>E-mail</span>
               <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)}
                 placeholder="cyber@exemple.ci" className={inputDark} />
             </label>
@@ -70,7 +70,7 @@ export function LoginPage({ onLoggedIn, notice }: { onLoggedIn: () => void; noti
               {!busy && <ArrowRight size={18} aria-hidden="true" />}
             </button>
           </form>
-          <p className="mt-6 text-center text-xs text-stone-500">Pas encore de compte ? Contactez votre fournisseur Magic CV Pro.</p>
+          <p className="mt-6 text-center text-xs text-stone-400">Pas encore de compte ? Contactez votre fournisseur Magic CV Pro.</p>
         </section>
       </main>
     </DarkBackdrop>

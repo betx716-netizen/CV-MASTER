@@ -36,7 +36,7 @@ export function UsageBadge() {
       <span className="flex flex-col gap-1">
         <span className="text-[11px] font-bold leading-none text-stone-200">
           <span data-testid="usage-badge">{text}</span>
-          <span className="ml-1 font-black uppercase tracking-widest text-stone-500">IA</span>
+          <span className="ml-1 font-black uppercase tracking-widest text-stone-400">IA</span>
         </span>
         <span aria-hidden="true" className="block h-1 w-24 overflow-hidden rounded-full bg-white/10">
           <span className={`block h-full rounded-full ${low ? 'bg-amber-400' : 'bg-gradient-to-r from-[#9A7B2C] to-[#E5C977]'}`} style={{ width: `${pct}%` }} />

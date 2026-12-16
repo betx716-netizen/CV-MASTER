@@ -184,7 +184,7 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
         )}
         {tab === 'photo' && (
           <>
-            <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-400">
+            <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-600">
               Photo du CV
               <input type="file" accept="image/*" capture="environment" aria-label="Photo du CV" disabled={busy} className={fileInput}
                 onChange={(e) => {
@@ -214,12 +214,12 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
               </button>
             )}
             {photo && !busy && banner?.tone === 'error' && <button type="button" className={btn} onClick={() => void sendPhoto(photo)}>Réessayer</button>}
-            {busy && <p className="text-sm font-medium text-stone-500">Analyse en cours…</p>}
+            {busy && <p className="text-sm font-medium text-stone-600">Analyse en cours…</p>}
           </>
         )}
         {tab === 'fichier' && (
           <>
-            <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-400">
+            <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-600">
               Fichier Word ou PDF
               <input type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 aria-label="Fichier Word ou PDF" disabled={busy} className={fileInput}
@@ -251,7 +251,7 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
           ))}
       </div>
       </div>
-      <p className="text-center text-xs text-stone-500">L'IA ne remplace jamais ce qui est déjà saisi : elle complète, et les champs ajoutés sont surlignés.</p>
+      <p className="text-center text-xs text-stone-400">L'IA ne remplace jamais ce qui est déjà saisi : elle complète, et les champs ajoutés sont surlignés.</p>
     </div>
     </DarkBackdrop>
   )

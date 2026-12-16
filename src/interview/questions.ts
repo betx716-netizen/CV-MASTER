@@ -32,38 +32,38 @@ export type Question = {
 }
 
 export const questions: Question[] = [
-  { id: 'prenom', ask: 'Quel est ton prénom ?', field: 'identity.firstName' },
-  { id: 'nom', ask: 'Quel est ton nom de famille ?', field: 'identity.lastName' },
-  { id: 'tel', ask: 'Quel est ton numéro de téléphone ?', field: 'identity.phone', placeholder: '07 00 00 00 00' },
-  { id: 'ville', ask: 'Dans quelle ville tu habites ?', field: 'identity.city', placeholder: 'Abidjan' },
-  { id: 'metier', ask: 'Quel métier tu veux faire ? (le poste que tu cherches)', field: 'identity.title', placeholder: 'Secrétaire, vendeur, comptable…' },
-  { id: 'diplome', ask: 'Quel est ton dernier diplôme ?', field: 'education.degree', placeholder: 'BTS, Licence, BAC…' },
+  { id: 'prenom', ask: 'Quel est votre prénom ?', field: 'identity.firstName' },
+  { id: 'nom', ask: 'Quel est votre nom de famille ?', field: 'identity.lastName' },
+  { id: 'tel', ask: 'Quel est votre numéro de téléphone ?', field: 'identity.phone', placeholder: '07 00 00 00 00' },
+  { id: 'ville', ask: 'Dans quelle ville habitez-vous ?', field: 'identity.city', placeholder: 'Abidjan' },
+  { id: 'metier', ask: 'Quel métier voulez-vous faire ? (le poste que vous cherchez)', field: 'identity.title', placeholder: 'Secrétaire, vendeur, comptable…' },
+  { id: 'diplome', ask: 'Quel est votre dernier diplôme ?', field: 'education.degree', placeholder: 'BTS, Licence, BAC…' },
   { id: 'ecole', ask: 'Dans quelle école ou quel centre ?', field: 'education.school' },
-  { id: 'annee', ask: 'En quelle année tu l\'as eu ?', field: 'education.year', placeholder: '2024' },
-  { id: 'a-travaille', ask: 'Tu as déjà travaillé, même un petit boulot ?', field: 'gate.worked', yesNo: true },
-  { id: 'exp-poste', ask: 'Quel était ton poste ?', field: 'experience.role', skipIf: (_, g) => g.worked === false },
-  { id: 'exp-lieu', ask: 'Où tu as travaillé ? (nom de l\'entreprise ou du lieu)', field: 'experience.company', skipIf: (_, g) => g.worked === false },
-  { id: 'exp-debut', ask: 'Tu as commencé en quelle année ?', field: 'experience.start', placeholder: '2022', skipIf: (_, g) => g.worked === false },
+  { id: 'annee', ask: 'En quelle année l\'avez-vous obtenu ?', field: 'education.year', placeholder: '2024' },
+  { id: 'a-travaille', ask: 'Avez-vous déjà travaillé, même un petit boulot ?', field: 'gate.worked', yesNo: true },
+  { id: 'exp-poste', ask: 'Quel était votre poste ?', field: 'experience.role', skipIf: (_, g) => g.worked === false },
+  { id: 'exp-lieu', ask: 'Où avez-vous travaillé ? (nom de l\'entreprise ou du lieu)', field: 'experience.company', skipIf: (_, g) => g.worked === false },
+  { id: 'exp-debut', ask: 'Vous avez commencé en quelle année ?', field: 'experience.start', placeholder: '2022', skipIf: (_, g) => g.worked === false },
   {
     id: 'exp-fin',
-    ask: 'Tu y es toujours ? Sinon, tu as arrêté en quelle année ?',
+    ask: 'Y êtes-vous toujours ? Sinon, vous avez arrêté en quelle année ?',
     field: 'experience.end',
     placeholder: 'Toujours, ou 2024',
     skipIf: (_, g) => g.worked === false,
   },
   {
     id: 'exp-taches',
-    ask: 'Qu\'est-ce que tu faisais là-bas ?',
+    ask: 'Qu\'est-ce que vous faisiez là-bas ?',
     field: 'experience.bullets',
-    placeholder: 'Sépare chaque tâche par un point-virgule ;',
+    placeholder: 'Séparez chaque tâche par un point-virgule ;',
     skipIf: (_, g) => g.worked === false,
   },
   { id: 'exp-autre', ask: 'Une autre expérience ?', field: 'gate.anotherExperience', yesNo: true, skipIf: (_, g) => g.worked === false },
-  { id: 'competences', ask: 'Qu\'est-ce que tu sais faire ?', field: 'skills', placeholder: 'Word, Excel, accueil des clients…' },
-  { id: 'outils', ask: 'Quels logiciels ou outils informatiques tu sais utiliser ?', field: 'itTools', placeholder: 'Word, Excel, Internet, WhatsApp Business…' },
-  { id: 'qualites', ask: 'Quelles sont tes qualités ? (comment tu travailles)', field: 'softSkills', placeholder: 'Sérieux, ponctuel, bon contact…' },
-  { id: 'langues', ask: 'Quelles langues tu parles ?', field: 'languages', placeholder: 'Français, Anglais…' },
-  { id: 'interets', ask: 'Qu\'est-ce que tu aimes faire quand tu ne travailles pas ?', field: 'interests', placeholder: 'Football, musique…' },
+  { id: 'competences', ask: 'Qu\'est-ce que vous savez faire ?', field: 'skills', placeholder: 'Word, Excel, accueil des clients…' },
+  { id: 'outils', ask: 'Quels logiciels ou outils informatiques savez-vous utiliser ?', field: 'itTools', placeholder: 'Word, Excel, Internet, WhatsApp Business…' },
+  { id: 'qualites', ask: 'Quelles sont vos qualités ? (comment vous travaillez)', field: 'softSkills', placeholder: 'Sérieux, ponctuel, bon contact…' },
+  { id: 'langues', ask: 'Quelles langues parlez-vous ?', field: 'languages', placeholder: 'Français, Anglais…' },
+  { id: 'interets', ask: 'Qu\'est-ce que vous aimez faire quand vous ne travaillez pas ?', field: 'interests', placeholder: 'Football, musique…' },
 ]
 
 /** Identifiants des éléments en cours de remplissage (créés à la première réponse non vide). */
@@ -85,7 +85,7 @@ export function parseYear(raw: string): string | null {
 }
 
 const STILL_THERE = /^\s*(oui|toujours|encore|yes)\b/i
-export const YEAR_HINT = 'Indique une année, ex. 2021'
+export const YEAR_HINT = 'Indiquez une année, ex. 2021'
 
 /** Message d'aide si la réponse n'est pas utilisable pour cette question, sinon null. Une réponse vide se passe. */
 export function checkAnswer(q: Question, raw: string): string | null {

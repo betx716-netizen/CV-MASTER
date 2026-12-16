@@ -69,7 +69,7 @@ export function Interview({ cvId, onDone, onRephrase, disabledReason }: Props) {
   }, [index, cv])
 
   if (missing) return <p className="min-h-screen bg-[#050505] p-8 text-stone-400">CV introuvable.</p>
-  if (!cv) return <p className="min-h-screen bg-[#050505] p-8 text-xs font-black uppercase tracking-[0.3em] text-stone-500">Chargement…</p>
+  if (!cv) return <p className="min-h-screen bg-[#050505] p-8 text-xs font-black uppercase tracking-[0.3em] text-stone-400">Chargement…</p>
 
   const q = questions[index]
 
@@ -179,12 +179,12 @@ export function Interview({ cvId, onDone, onRephrase, disabledReason }: Props) {
           </button>
         </div>
         {!onRephrase && disabledReason && (
-          <p className="mt-3 flex items-center justify-end gap-1.5 text-xs text-stone-500">
+          <p className="mt-3 flex items-center justify-end gap-1.5 text-xs text-stone-600">
             <Info size={13} aria-hidden="true" />« Rendre pro » indisponible : {disabledReason}
           </p>
         )}
       </form>
-      <p className="mt-4 text-xs text-stone-500">Entrée pour valider · laissez vide pour passer la question</p>
+      <p className="mt-4 text-xs text-stone-400">Entrée pour valider · laissez vide pour passer la question</p>
     </div>
     </DarkBackdrop>
   )

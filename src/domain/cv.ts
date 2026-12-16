@@ -65,11 +65,11 @@ export type Experience = CV['experiences'][number]
 export type Education = CV['education'][number]
 export type Language = CV['languages'][number]
 
-export const DEFAULT_TEMPLATE_ID = 'modern'
+export const DEFAULT_TEMPLATE_ID = 'executive'
 
 /** Anciens modèles (avant Magic CV) vers le modèle Magic CV le plus proche. */
 export const LEGACY_TEMPLATE_IDS: Record<string, string> = {
-  classique: 'classic',
+  classique: 'minimalist',
   sobre: 'minimalist',
   net: 'executive',
   moderne: 'modern',
