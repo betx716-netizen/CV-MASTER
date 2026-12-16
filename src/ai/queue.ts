@@ -1,8 +1,39 @@
-import { getCV, saveCV } from '../store/cvs'
+import { createVersion, getCV, saveCV } from '../store/cvs'
 import { db } from '../store/db'
 import type { CV } from '../domain/cv'
 import { sendAi } from './client'
 import { mergeParsed } from './merge'
+import { emitAiResult } from './events'
+import { addAiNotice } from './notices'
+
+const LABELS = { rephrase: 'Rendu pro (IA)', tailor_to_offer: 'Adapté (IA)' } as const
+const str = (x: unknown) => (typeof x === 'string' ? x : '')
+
+/** Applique un texte reformulé : remplace le texte d'origine où il apparaît, sinon le met en profil. */
+function applyRephrase(cv: CV, original: string, text: string): CV {
+  const o = original.trim()
+  let found = false
+  const swap = (s: string) => (o !== '' && s.trim() === o ? ((found = true), text) : s)
+  const next: CV = {
+    ...cv,
+    profile: swap(cv.profile),
+    experiences: cv.experiences.map((e) => ({ ...e, role: swap(e.role), bullets: e.bullets.map(swap) })),
+  }
+  return found ? next : { ...next, profile: text }
+}
+
+/** Résultat rephrase/tailor : toujours une NOUVELLE version, l'original reste intact. */
+async function saveAsVersion(job: { kind: 'rephrase' | 'tailor_to_offer'; cvId: string; payload: unknown }, result: unknown): Promise<void> {
+  const cv = await getCV(job.cvId)
+  if (!cv) return
+  const r = (result ?? {}) as Record<string, unknown>
+  const changed: CV =
+    job.kind === 'rephrase'
+      ? applyRephrase(cv, str((job.payload as Record<string, unknown> | null)?.text), str(r.text))
+      : { ...cv, profile: str(r.profile) || cv.profile, skills: Array.isArray(r.skills) ? r.skills.filter((x): x is string => typeof x === 'string') : cv.skills }
+  const version = await createVersion(changed, LABELS[job.kind])
+  await addAiNotice({ cvId: cv.id, versionId: version.id, label: version.label, at: new Date().toISOString() })
+}
 
 let running: Promise<void> | null = null
 
@@ -22,8 +53,13 @@ async function drain(): Promise<void> {
       continue
     }
     if (job.kind === 'parse_text' || job.kind === 'parse_image') {
-      const cv = await getCV(job.cvId)
-      if (cv) await saveCV({ ...mergeParsed(cv, out.result as Partial<CV>), updatedAt: new Date().toISOString() })
+      // Écran ouvert sur ce CV : il fusionne dans son état et sauvegarde lui-même (rien d'écrasé).
+      if (!emitAiResult(job.cvId, out.result as Partial<CV>)) {
+        const cv = await getCV(job.cvId)
+        if (cv) await saveCV({ ...mergeParsed(cv, out.result as Partial<CV>), updatedAt: new Date().toISOString() })
+      }
+    } else {
+      await saveAsVersion({ kind: job.kind, cvId: job.cvId, payload: job.payload }, out.result)
     }
     await db.aiJobs.update(job.id, { status: 'done', result: out.result })
   }

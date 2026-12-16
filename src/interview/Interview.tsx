@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { CV } from '../domain/cv'
 import { getCV, saveCV } from '../store/cvs'
+import { onAiResult } from '../ai/events'
+import { mergeParsed } from '../ai/merge'
 import { applyAnswer, checkAnswer, isNo, questions, type Cursor, type Gates } from './questions'
 
 type Props = {
@@ -43,6 +45,20 @@ export function Interview({ cvId, onDone, onRephrase }: Props) {
       alive = false
     }
   }, [cvId])
+
+  // Extraction IA terminée pendant l'entretien : fusion dans l'état courant, puis enregistrement.
+  useEffect(
+    () =>
+      onAiResult(cvId, (parsed) => {
+        if (!latest.current) return false
+        const merged = { ...mergeParsed(latest.current, parsed), updatedAt: new Date().toISOString() }
+        latest.current = merged
+        setCv(merged)
+        saveCV(merged).catch(() => setError(true))
+        return true
+      }),
+    [cvId],
+  )
 
   useEffect(() => {
     inputRef.current?.focus()

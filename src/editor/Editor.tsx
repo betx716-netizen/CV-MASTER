@@ -12,6 +12,8 @@ import { ProfileSection } from './sections/ProfileSection'
 import { TagsSection } from './sections/TagsSection'
 import { TemplatePicker } from './sections/TemplatePicker'
 import { handleShortcut } from './shortcuts'
+import { onAiResult } from '../ai/events'
+import { mergeParsed } from '../ai/merge'
 
 export const AUTOSAVE_DELAY_MS = 500
 
@@ -96,6 +98,17 @@ export function Editor({ cvId, onBack, onGuided }: Props) {
     setCv(next)
     setStatus((s) => (s === 'error' ? s : 'saving'))
   }, [])
+
+  // Extraction IA terminée en arrière-plan : fusion dans l'état ouvert, puis sauvegarde automatique.
+  useEffect(
+    () =>
+      onAiResult(cvId, (parsed) => {
+        if (!latest.current) return false
+        update((c) => mergeParsed(c, parsed))
+        return true
+      }),
+    [cvId, update],
+  )
 
   const addItem = useCallback(
     (section: TitledSection | 'identite') => {

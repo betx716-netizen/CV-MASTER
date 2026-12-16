@@ -137,3 +137,24 @@ describe('Editor : entretien guidé', () => {
     expect(onGuided).toHaveBeenCalled()
   })
 })
+
+describe('Editor — extraction IA terminée en arrière-plan', () => {
+  it('les champs arrivent dans l’éditeur ouvert et une modification suivante les garde', async () => {
+    const { runAi } = await import('../ai/client')
+    const { flushQueue } = await import('../ai/queue')
+    await db.aiJobs.clear()
+    const cv = await openEditor()
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Kouassi' } })
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    await runAi('parse_text', { text: 'Awa KOFFI, Abidjan' }, cv.id)
+    onLine.mockReturnValue(true)
+    const result = { identity: { firstName: 'Awa', lastName: 'KOFFI', city: 'Abidjan' } }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ ok: true, result, used: 1, limit: 30, serverDate: '2026-12-16' }))))
+    await act(() => flushQueue())
+    expect((screen.getByLabelText('Prénom') as HTMLInputElement).value).toBe('Awa')
+    expect((screen.getByLabelText('Nom') as HTMLInputElement).value).toBe('Kouassi')
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'Awa Marie' } })
+    await waitFor(async () => expect((await getCV(cv.id))!.identity).toMatchObject({ firstName: 'Awa Marie', lastName: 'Kouassi', city: 'Abidjan' }), { timeout: 2000 })
+    vi.unstubAllGlobals()
+  })
+})

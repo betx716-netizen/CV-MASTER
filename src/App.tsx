@@ -3,6 +3,7 @@ import { ClientsPage } from './app/ClientsPage'
 import { Editor } from './editor/Editor'
 import { Interview, type RephraseReply } from './interview/Interview'
 import { runAi } from './ai/client'
+import { AiNotices } from './ai/AiNotices'
 
 /** « Rendre pro » de l'entretien : appelle l'IA et traduit l'issue pour l'écran. */
 async function rephraseForInterview(text: string, cvId: string): Promise<RephraseReply> {
@@ -13,7 +14,7 @@ async function rephraseForInterview(text: string, cvId: string): Promise<Rephras
     return typeof r?.text === 'string' ? { text: r.text } : { message: "L'IA n'a pas compris, vérifiez le texte" }
   }
   if (out.kind === 'quota') return { message: "IA épuisée pour aujourd'hui, reprise demain" }
-  if (out.kind === 'queued') return { message: 'Hors ligne : demande mise en file, elle partira au retour du réseau' }
+  if (out.kind === 'queued') return { message: 'Hors ligne : demande mise en file. Une nouvelle version sera créée au retour du réseau' }
   return { message: out.message }
 }
 
@@ -23,9 +24,14 @@ export default function App() {
   const [guided, setGuided] = useState(false)
   /** Change à la fin de l'entretien pour que l'éditeur relise le CV enregistré. */
   const [round, setRound] = useState(0)
-  if (!cvId) return <ClientsPage onOpenCv={setCvId} />
-  if (guided)
-    return (
+  const open = (id: string) => {
+    setGuided(false)
+    setCvId(id)
+  }
+  let screen
+  if (!cvId) screen = <ClientsPage onOpenCv={setCvId} />
+  else if (guided)
+    screen = (
       <Interview
         key={cvId}
         cvId={cvId}
@@ -36,5 +42,11 @@ export default function App() {
         }}
       />
     )
-  return <Editor key={`${cvId}-${round}`} cvId={cvId} onBack={() => setCvId(null)} onGuided={() => setGuided(true)} />
+  else screen = <Editor key={`${cvId}-${round}`} cvId={cvId} onBack={() => setCvId(null)} onGuided={() => setGuided(true)} />
+  return (
+    <>
+      <AiNotices onOpen={open} />
+      {screen}
+    </>
+  )
 }
