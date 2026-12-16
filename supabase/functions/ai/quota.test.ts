@@ -46,3 +46,26 @@ describe('formes de réponse', () => {
     expect(rejected('quota', { used: 30, limit: 30 }, '2026-12-16')).toEqual({ ok: false, reason: 'quota', used: 30, limit: 30, serverDate: '2026-12-16' })
   })
 })
+
+describe('runAfterConsume', () => {
+  const quota = { ok: true, used: 5, limit: 30 }
+  it('succès : résultat, pas de remboursement', async () => {
+    const { runAfterConsume } = await import('./quota')
+    let refunds = 0
+    const r = await runAfterConsume({ quota, serverDate: 'd', call: async () => 'R', refund: async () => { refunds++; return null } })
+    expect(r).toEqual({ ok: true, result: 'R', used: 5, limit: 30, serverDate: 'd' })
+    expect(refunds).toBe(0)
+  })
+  it('échec IA : rembourse et renvoie ai_error avec le compte après remboursement', async () => {
+    const { runAfterConsume } = await import('./quota')
+    let refunds = 0
+    const r = await runAfterConsume({ quota, serverDate: 'd', call: async () => { throw new Error('boom') }, refund: async () => { refunds++; return { used: 4, limit: 30 } } })
+    expect(refunds).toBe(1)
+    expect(r).toEqual({ ok: false, reason: 'ai_error', used: 4, limit: 30, serverDate: 'd' })
+  })
+  it('échec IA et remboursement en échec : ai_error quand même, sans lever', async () => {
+    const { runAfterConsume } = await import('./quota')
+    const r = await runAfterConsume({ quota, serverDate: 'd', call: async () => { throw new Error('boom') }, refund: async () => { throw new Error('db') } })
+    expect(r).toEqual({ ok: false, reason: 'ai_error', used: 5, limit: 30, serverDate: 'd' })
+  })
+})

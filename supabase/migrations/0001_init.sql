@@ -93,3 +93,18 @@ begin
 end $$;
 revoke all on function public.consume_ai(uuid) from public, anon, authenticated;
 grant execute on function public.consume_ai(uuid) to service_role;
+
+-- Rend l'unité consommée quand l'appel IA échoue. Jamais sous 0.
+create function public.refund_ai(p_cyber uuid)
+returns table(used int, "limit" int)
+language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare v_day date := (now() at time zone 'utc')::date;
+begin
+  update public.ai_usage u set count = greatest(u.count - 1, 0)
+    where u.cyber_id = p_cyber and u.day = v_day;
+  return query select coalesce((select u.count from public.ai_usage u where u.cyber_id = p_cyber and u.day = v_day), 0),
+                      (select c.daily_ai_limit from public.cybers c where c.id = p_cyber);
+end $$;
+revoke all on function public.refund_ai(uuid) from public, anon, authenticated;
+grant execute on function public.refund_ai(uuid) to service_role;

@@ -6,7 +6,7 @@ export type AiAction = 'parse_text' | 'parse_image' | 'rephrase' | 'tailor_to_of
 export const AI_ACTIONS: readonly AiAction[] = ['parse_text', 'parse_image', 'rephrase', 'tailor_to_offer']
 
 export type AiRequest = { action: AiAction; input: unknown }
-export type RejectReason = 'quota' | 'expired' | 'invalid'
+export type RejectReason = 'quota' | 'expired' | 'invalid' | 'ai_error'
 export type AiResponse =
   | { ok: true; result: unknown; used: number; limit: number; serverDate: string }
   | { ok: false; reason: RejectReason; used: number; limit: number; serverDate: string }
@@ -37,4 +37,23 @@ export function rejected(reason: RejectReason, q: { used: number; limit: number 
 
 export function accepted(result: unknown, q: QuotaResult, serverDate: string): AiResponse {
   return { ok: true, result, used: q.used, limit: q.limit, serverDate }
+}
+
+/**
+ * Après décompte réussi : appelle l'IA ; en cas d'échec, rend l'unité et renvoie ai_error.
+ * Ne lève jamais.
+ */
+export async function runAfterConsume(o: {
+  quota: QuotaResult
+  serverDate: string
+  call: () => Promise<unknown>
+  refund: () => Promise<{ used: number; limit: number } | null>
+}): Promise<AiResponse> {
+  try {
+    return accepted(await o.call(), o.quota, o.serverDate)
+  } catch {
+    let after = { used: o.quota.used, limit: o.quota.limit }
+    try { after = (await o.refund()) ?? after } catch { /* remboursement impossible : on garde le compte */ }
+    return rejected('ai_error', after, o.serverDate)
+  }
 }

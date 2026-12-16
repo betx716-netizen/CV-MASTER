@@ -1,7 +1,7 @@
 // Edge Function POST /ai (Deno). Enveloppe mince : auth, abonnement, quota, puis Gemini.
 // La clé Gemini (GEMINI_API_KEY) et la clé service role n'existent qu'ici, en secrets.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { accepted, decide, parseAiRequest, rejected, todayUtc, type AiAction } from './quota.ts'
+import { decide, runAfterConsume, parseAiRequest, rejected, todayUtc, type AiAction } from './quota.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -17,6 +17,14 @@ export async function callGemini(_action: AiAction, _input: unknown): Promise<un
 }
 
 Deno.serve(async (req) => {
+  try {
+    return await handle(req)
+  } catch {
+    return json({ error: 'internal' }, 500)
+  }
+})
+
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS })
   const serverDate = todayUtc(new Date())
   if (req.method !== 'POST') return json(rejected('invalid', { used: 0, limit: 0 }, serverDate), 405)
@@ -44,6 +52,13 @@ Deno.serve(async (req) => {
   const quota = rows[0] as { ok: boolean; used: number; limit: number }
   if (!quota.ok) return json(rejected('quota', quota, serverDate))
 
-  const result = await callGemini(body.action, body.input)
-  return json(accepted(result, quota, serverDate))
-})
+  return json(await runAfterConsume({
+    quota,
+    serverDate,
+    call: () => callGemini(body.action, body.input),
+    refund: async () => {
+      const { data, error } = await admin.rpc('refund_ai', { p_cyber: cyber.id })
+      return error || !data?.[0] ? null : (data[0] as { used: number; limit: number })
+    },
+  }))
+}

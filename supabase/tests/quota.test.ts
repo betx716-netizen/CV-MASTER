@@ -77,6 +77,22 @@ describe('consume_ai', () => {
   })
 })
 
+describe('refund_ai', () => {
+  const refund = async () => (await asService<{ used: number; limit: number }>('select * from refund_ai($1)', [CYBER])).rows[0]
+  it('rend une unité du jour', async () => {
+    await consume(); await consume()
+    expect(await refund()).toEqual({ used: 1, limit: 30 })
+  })
+  it('ne descend jamais sous 0 (avec ou sans ligne du jour)', async () => {
+    expect(await refund()).toEqual({ used: 0, limit: 30 })
+    await consume(); await refund()
+    expect(await refund()).toEqual({ used: 0, limit: 30 })
+  })
+  it('n’est pas appelable par un utilisateur connecté', async () => {
+    await expect(asUser(OWNER, 'select * from refund_ai($1)', [CYBER])).rejects.toThrow(/permission denied/)
+  })
+})
+
 describe('RLS', () => {
   beforeEach(async () => {
     await db.query(`insert into subscriptions(cyber_id, paid_until) values ($1,'2030-01-01'),($2,'2030-01-01')`, [CYBER, OTHER])
