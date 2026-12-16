@@ -73,16 +73,18 @@ describe('Editor', () => {
     expect(screen.getByText('600 / 600')).toBeTruthy()
   })
 
-  it('Alt+3 va à la rubrique Formation ; Ctrl+P imprime ; Ctrl+S exporte en PDF', async () => {
-    await openEditor()
+  it('Alt+3 va à la rubrique Formation ; Ctrl+P, Imprimer et Ctrl+S passent tous par exportPdf(cv)', async () => {
+    const cv0 = await openEditor()
     const spy = vi.spyOn(pdf, 'exportPdf').mockImplementation(() => {})
-    const print = vi.spyOn(window, 'print').mockImplementation(() => {})
     fireEvent.keyDown(window, { key: '3', code: 'Digit3', altKey: true })
     expect(document.activeElement?.closest('[data-section]')?.getAttribute('data-section')).toBe('formation')
     fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
-    expect(print).toHaveBeenCalled()
+    expect(spy).toHaveBeenCalledTimes(1)
     fireEvent.keyDown(window, { key: 's', ctrlKey: true })
-    expect(spy).toHaveBeenCalled()
+    expect(spy).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimer' }))
+    expect(spy).toHaveBeenCalledTimes(3)
+    expect(spy.mock.calls.every(([cv]) => cv.id === cv0.id)).toBe(true) // toujours le CV ouvert : nom de fichier CV_<Nom>_<Prénom>
   })
 
   it('montre le badge Compatible ATS et change de modèle', async () => {

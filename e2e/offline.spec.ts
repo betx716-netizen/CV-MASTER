@@ -77,7 +77,7 @@ test("hors ligne : ouvrir l'appli, créer un client, remplir et imprimer ; IA en
   await page.getByRole('button', { name: 'Imprimer' }).click()
   await page.getByRole('button', { name: 'PDF' }).click()
   const prints = await page.evaluate(() => (window as unknown as { __prints: string[] }).__prints)
-  expect(prints).toEqual(['CV Cyber', 'CV_Kouassi_Aya']) // Imprimer : titre inchangé ; PDF : nom de fichier suggéré
+  expect(prints).toEqual(['CV_Kouassi_Aya', 'CV_Kouassi_Aya']) // Imprimer et PDF : même nom de fichier suggéré
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
   await expect(page).toHaveTitle('CV Cyber')
 

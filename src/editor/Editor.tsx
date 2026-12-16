@@ -191,7 +191,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
     const onKey = (e: KeyboardEvent) =>
       handleShortcut(e, {
         addItem: () => addItem(current.current),
-        print: () => window.print(),
+        print: () => cv && exportPdf(cv),
         exportPdf: () => cv && exportPdf(cv),
         goToSection,
       })
@@ -267,7 +267,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
               Adapter à une offre
             </button>
           )}
-          <button type="button" onClick={() => window.print()} title="Ctrl+P"
+          <button type="button" onClick={() => exportPdf(cv)} title="Ctrl+P"
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
             Imprimer
           </button>
