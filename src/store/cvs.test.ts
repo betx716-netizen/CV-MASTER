@@ -2,10 +2,25 @@ import "fake-indexeddb/auto"
 import { beforeEach, describe, expect, it } from "vitest"
 import { emptyCV } from "../domain/cv"
 import { db } from "./db"
-import { createVersion, getCV, listVersions, saveCV } from "./cvs"
+import { createVersion, getCV, listCvSummaries, listVersions, saveCV } from "./cvs"
 
 beforeEach(async () => {
   await db.cvs.clear()
+})
+
+describe("cvs : anciens CV", () => {
+  it("un CV enregistré avant les champs Magic CV se charge avec les valeurs par défaut", async () => {
+    const { itTools: _a, softSkills: _b, paperSize: _c, fontScale: _d, ...old } = emptyCV("c1")
+    const { website: _w, ...identity } = old.identity
+    await db.cvs.put({ ...old, identity } as never)
+    const cv = await getCV(old.id)
+    expect(cv?.itTools).toEqual([])
+    expect(cv?.softSkills).toEqual([])
+    expect(cv?.paperSize).toBe("A4")
+    expect(cv?.fontScale).toBe(1)
+    expect(cv?.identity.website).toBe("")
+    expect((await listVersions("c1"))[0].paperSize).toBe("A4")
+  })
 })
 
 describe("cvs", () => {
@@ -56,5 +71,16 @@ describe("cvs", () => {
     const b = await createVersion(orig, "Pour MTN")
     expect([a.version, b.version]).toEqual([2, 3])
     expect(b.parentId).toBe(orig.id)
+  })
+})
+
+describe("cvs : résumés du tableau de bord", () => {
+  it("ne renvoie que client, date et modèle (ancien id converti), sans photo", async () => {
+    const cv = emptyCV("c1")
+    cv.identity.photo = "data:image/jpeg;base64,AAAA"
+    await db.cvs.put({ ...cv, templateId: "classique" })
+    const [s] = await listCvSummaries()
+    expect(Object.keys(s).sort()).toEqual(["clientId", "templateId", "updatedAt"])
+    expect(s).toEqual({ clientId: "c1", updatedAt: cv.updatedAt, templateId: "minimalist" })
   })
 })

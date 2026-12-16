@@ -27,6 +27,7 @@ export function mergeParsed(current: CV, parsed: Partial<CV>): CV {
   const id = (typeof p.identity === 'object' && p.identity !== null ? p.identity : {}) as Record<string, unknown>
   const identity = { ...current.identity }
   for (const k of ['firstName', 'lastName', 'title', 'phone', 'email', 'city'] as const) identity[k] = fill(identity[k], id[k])
+  identity.website = fill(identity.website, id.website)
 
   const strings = (cur: string[], inc: unknown) =>
     addMissing(cur, arr<string>(inc).filter(isStr).map(cleanText), (s) => key(s), (s) => s !== '', (s) => s)
@@ -58,6 +59,8 @@ export function mergeParsed(current: CV, parsed: Partial<CV>): CV {
       (e) => ({ id: crypto.randomUUID(), degree: cleanText(e.degree), school: cleanText(e.school), year: isStr(e.year) ? cleanText(e.year) : '' }),
     ),
     skills: strings(current.skills, p.skills),
+    itTools: strings(current.itTools, p.itTools),
+    softSkills: strings(current.softSkills, p.softSkills),
     interests: strings(current.interests, p.interests),
     languages: addMissing(
       current.languages,

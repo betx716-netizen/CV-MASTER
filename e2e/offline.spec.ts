@@ -58,7 +58,7 @@ test("hors ligne : ouvrir l'appli, créer un client, remplir et imprimer ; IA en
   await expect(page.getByText('Hors connexion', { exact: true })).toBeVisible()
 
   // 3. Créer un client et remplir son CV.
-  await page.getByRole('button', { name: '+ Nouveau client' }).click()
+  await page.getByRole('button', { name: 'Nouveau client' }).click()
   await page.getByLabel('Nom complet').fill('Aya Kouassi')
   await page.getByLabel('Téléphone').fill('0708123456')
   await page.getByRole('button', { name: 'Créer et ouvrir le CV' }).click()
@@ -74,12 +74,12 @@ test("hors ligne : ouvrir l'appli, créer un client, remplir et imprimer ; IA en
     w.__prints = []
     window.print = () => void w.__prints.push(document.title)
   })
-  await page.getByRole('button', { name: 'Imprimer' }).click()
-  await page.getByRole('button', { name: 'PDF' }).click()
+  await page.getByRole('button', { name: 'Imprimer / PDF' }).click()
+  await page.keyboard.press('Control+s')
   const prints = await page.evaluate(() => (window as unknown as { __prints: string[] }).__prints)
   expect(prints).toEqual(['CV_Kouassi_Aya', 'CV_Kouassi_Aya']) // Imprimer et PDF : même nom de fichier suggéré
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
-  await expect(page).toHaveTitle('CV Cyber')
+  await expect(page).toHaveTitle('Magic CV Pro')
 
   // 5. Action IA hors ligne : « En attente de connexion », rien n'est envoyé.
   await page.getByRole('button', { name: 'Importer' }).click()
@@ -92,7 +92,7 @@ test("hors ligne : ouvrir l'appli, créer un client, remplir et imprimer ; IA en
   await context.setOffline(false)
   await expect(page.getByText('Hors connexion', { exact: true })).toBeHidden()
   await expect.poll(() => aiCalls, { timeout: 10_000 }).toBe(1)
-  await page.getByRole('button', { name: '← Éditeur' }).click()
+  await page.getByRole('button', { name: 'Éditeur' }).click()
   await expect(page.getByTestId('apercu')).toContainText('Tableur Excel') // compétence ajoutée par l'IA
   await expect(page.getByLabel('Profil', { exact: true })).toHaveValue("Assistante de gestion, trois ans d'expérience en logistique.") // saisie intacte
   info.annotations.push({ type: 'appels IA après retour du réseau', description: String(aiCalls) })

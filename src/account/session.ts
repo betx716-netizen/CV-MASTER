@@ -3,7 +3,7 @@ import { setAccessTokenProvider } from '../ai/client'
 import { fetchIsAdmin } from '../admin/adminApi'
 import { clearAccountData, saveAccount, storeVerifiedSubscription } from './subscription'
 
-export const MSG_BAD_LOGIN = 'Email ou mot de passe incorrect'
+export const MSG_BAD_LOGIN = 'E-mail ou mot de passe incorrect'
 export const MSG_LOGIN_OFFLINE = 'Connexion impossible : vérifiez internet puis réessayez'
 export const MSG_LOGIN_FIELDS = 'Entrez votre email et votre mot de passe'
 export const MSG_LOGIN_OTHER = 'Connexion refusée pour le moment — réessayez dans un instant'

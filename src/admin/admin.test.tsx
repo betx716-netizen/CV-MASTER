@@ -58,7 +58,7 @@ describe('AdminPage', () => {
     await screen.findByText('Cyber A')
     fireEvent.click(screen.getByRole('button', { name: 'Nouveau cyber' }))
     fireEvent.change(screen.getByLabelText('Nom du cyber'), { target: { value: 'Cyber B' } })
-    fireEvent.change(screen.getByLabelText('Email de connexion'), { target: { value: 'b@x.ci' } })
+    fireEvent.change(screen.getByLabelText('E-mail de connexion'), { target: { value: 'b@x.ci' } })
     h.create.mockRejectedValueOnce(new Error('Compte introuvable : créez d\'abord l\'utilisateur dans Supabase'))
     fireEvent.click(screen.getByRole('button', { name: 'Créer' }))
     expect(await screen.findByText(/Compte introuvable/)).toBeTruthy()

@@ -22,6 +22,9 @@ export function changedPaths(before: CV, after: CV): string[] {
     for (const k of ['degree', 'school', 'year'] as const) diff(`education.${e.id}.${k}`, o?.[k] ?? '', e[k])
   }
   after.skills.forEach((s, i) => diff(`skills.${i}`, before.skills[i] ?? '', s))
+  after.itTools.forEach((s, i) => diff(`itTools.${i}`, before.itTools[i] ?? '', s))
+  after.softSkills.forEach((s, i) => diff(`softSkills.${i}`, before.softSkills[i] ?? '', s))
+  diff('identity.website', before.identity.website, after.identity.website)
   after.interests.forEach((s, i) => diff(`interests.${i}`, before.interests[i] ?? '', s))
   after.languages.forEach((l, i) => {
     diff(`languages.${i}.name`, before.languages[i]?.name ?? '', l.name)

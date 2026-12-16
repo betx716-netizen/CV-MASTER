@@ -38,3 +38,17 @@ describe('mergeParsed', () => {
     expect(mergeParsed(cv, { identity: null } as never)).toEqual(cv)
   })
 })
+
+describe('mergeParsed : champs Magic CV', () => {
+  it('ajoute outils et qualités sans doublon, remplit le site web vide sans écraser', () => {
+    const cv = emptyCV('c1')
+    cv.itTools = ['Excel']
+    cv.identity.website = 'monsite.ci'
+    const out = mergeParsed(cv, { itTools: ['excel', 'Word'], softSkills: ['Sérieux'], identity: { ...cv.identity, website: 'autre.com' } })
+    expect(out.itTools).toEqual(['Excel', 'Word'])
+    expect(out.softSkills).toEqual(['Sérieux'])
+    expect(out.identity.website).toBe('monsite.ci')
+    const out2 = mergeParsed(emptyCV('c1'), { identity: { ...cv.identity, website: 'autre.com' } })
+    expect(out2.identity.website).toBe('autre.com')
+  })
+})

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowRight, Info, MessageSquareText, Wand2 } from 'lucide-react'
+import { DarkBackdrop, btnGold, btnLight, label } from '../ui/brand'
 import type { CV } from '../domain/cv'
 import { getCV, saveCV } from '../store/cvs'
 import { onAiResult } from '../ai/events'
@@ -66,8 +68,8 @@ export function Interview({ cvId, onDone, onRephrase, disabledReason }: Props) {
     inputRef.current?.focus()
   }, [index, cv])
 
-  if (missing) return <p className="p-8 text-slate-600">CV introuvable.</p>
-  if (!cv) return <p className="p-8 text-slate-500">Chargement…</p>
+  if (missing) return <p className="min-h-screen bg-[#050505] p-8 text-stone-400">CV introuvable.</p>
+  if (!cv) return <p className="min-h-screen bg-[#050505] p-8 text-xs font-black uppercase tracking-[0.3em] text-stone-400">Chargement…</p>
 
   const q = questions[index]
 
@@ -133,12 +135,12 @@ export function Interview({ cvId, onDone, onRephrase, disabledReason }: Props) {
     void submit(value)
   }
 
-  const btn = 'rounded-md px-4 py-2 text-sm font-medium'
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
-      <form onSubmit={onSubmit} className="w-full max-w-xl rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-semibold text-slate-900">{q.ask}</h1>
+    <DarkBackdrop>
+    <div className="flex min-h-screen flex-col items-center justify-center p-6">
+      <p className={`${label} mb-4 flex items-center gap-2`}><MessageSquareText size={14} className="text-[#C9A84C]" aria-hidden="true" />Entretien guidé</p>
+      <form onSubmit={onSubmit} className="w-full max-w-2xl rounded-[2rem] bg-white p-8 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+        <h1 className="text-2xl font-black italic leading-tight tracking-tight text-[#1B3A5C]">{q.ask}</h1>
         <input
           ref={inputRef}
           type="text"
@@ -147,23 +149,23 @@ export function Interview({ cvId, onDone, onRephrase, disabledReason }: Props) {
           placeholder={q.placeholder}
           autoComplete="off"
           onChange={(e) => setValue(e.target.value)}
-          className="mt-4 w-full rounded-md border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200"
+          className="mt-6 w-full rounded-2xl border border-stone-200 bg-stone-50 px-5 py-4 text-lg text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C9A84C] focus:bg-white focus:ring-4 focus:ring-[#C9A84C]/15 font-medium normal-case tracking-normal"
         />
-        {hint && <p role="alert" className="mt-2 text-sm font-medium text-amber-700">{hint}</p>}
-        {error && <p role="alert" className="mt-2 text-sm font-medium text-red-600">Échec de l'enregistrement, réessaie.</p>}
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        {hint && <p role="alert" className="mt-3 rounded-xl bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">{hint}</p>}
+        {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-4 py-2 text-sm font-medium text-red-700">Échec de l'enregistrement, réessaie.</p>}
+        <div className="mt-6 flex flex-wrap items-center gap-2">
           {q.yesNo ? (
             <>
-              <button type="button" onClick={() => void submit('Oui')} className={`${btn} bg-blue-700 text-white hover:bg-blue-800`}>
+              <button type="button" onClick={() => void submit('Oui')} className={`${btnGold} px-8`}>
                 Oui
               </button>
-              <button type="button" onClick={() => void submit('Non')} className={`${btn} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`}>
+              <button type="button" onClick={() => void submit('Non')} className={`${btnLight} px-8 py-2.5`}>
                 Non
               </button>
             </>
           ) : (
-            <button type="submit" className={`${btn} bg-blue-700 text-white hover:bg-blue-800`}>
-              {value.trim() ? 'Suivant (Entrée)' : 'Passer (Entrée)'}
+            <button type="submit" className={btnGold}>
+              {value.trim() ? 'Suivant (Entrée)' : 'Passer (Entrée)'}<ArrowRight size={16} aria-hidden="true" />
             </button>
           )}
           <button
@@ -171,12 +173,19 @@ export function Interview({ cvId, onDone, onRephrase, disabledReason }: Props) {
             disabled={!onRephrase}
             title={onRephrase ? undefined : (disabledReason ?? "Disponible avec l'IA (bientôt)")}
             onClick={() => void rephrase()}
-            className={`${btn} ml-auto border border-slate-300 bg-white text-slate-800 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400`}
+            className={`${btnLight} ml-auto py-2.5`}
           >
-            Rendre pro
+            <Wand2 size={16} className="text-[#C9A84C]" aria-hidden="true" />Rendre pro
           </button>
         </div>
+        {!onRephrase && disabledReason && (
+          <p className="mt-3 flex items-center justify-end gap-1.5 text-xs text-stone-600">
+            <Info size={13} aria-hidden="true" />« Rendre pro » indisponible : {disabledReason}
+          </p>
+        )}
       </form>
+      <p className="mt-4 text-xs text-stone-400">Entrée pour valider · laissez vide pour passer la question</p>
     </div>
+    </DarkBackdrop>
   )
 }

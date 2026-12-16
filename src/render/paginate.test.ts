@@ -50,6 +50,11 @@ describe('paginate', () => {
   it('liste vide : aucune page', () => {
     expect(paginate([], 250)).toEqual([])
   })
+  it('hauteur par page : première page plus courte (en-tête), suivantes plus hautes', () => {
+    const blocks = [b('a', 100), b('b', 100), b('c', 100), b('d', 100), b('e', 100)]
+    const pages = paginate(blocks, (i) => (i === 0 ? 150 : 350))
+    expect(pages.map((p) => p.map((x) => x.id))).toEqual([['a'], ['b', 'c', 'd'], ['e']])
+  })
 })
 
 describe('fitScale', () => {

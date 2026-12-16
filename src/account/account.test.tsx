@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   cyber: { data: { id: 'c1', name: 'Cyber Test', daily_ai_limit: 30 }, error: null } as { data: unknown; error: unknown },
   sub: { data: { paid_until: '2026-12-31' }, error: null } as { data: unknown; error: unknown },
   today: { data: '2026-12-16', error: null } as { data: unknown; error: unknown },
+  admin: false,
 }))
 
 vi.mock('@supabase/supabase-js', () => ({
@@ -29,7 +30,7 @@ vi.mock('@supabase/supabase-js', () => ({
     }
     return {
       from: query,
-      rpc: async () => h.today,
+      rpc: async (name: string) => (name === 'is_admin' ? { data: h.admin, error: null } : h.today),
       auth: {
         getSession: async () => ({ data: { session: h.session } }),
         signInWithPassword: h.signIn,
@@ -54,6 +55,7 @@ beforeEach(async () => {
   h.cyber = { data: { id: 'c1', name: 'Cyber Test', daily_ai_limit: 30 }, error: null }
   h.sub = { data: { paid_until: '2026-12-31' }, error: null }
   h.today = { data: '2026-12-16', error: null }
+  h.admin = false
   h.signIn.mockReset()
   h.signOut.mockClear()
   online = true
@@ -72,10 +74,10 @@ describe('connexion', () => {
     await db.meta.clear()
     h.signIn.mockResolvedValue({ error: { message: 'Invalid login credentials' } })
     mount()
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'a@b.ci' } })
+    fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'a@b.ci' } })
     fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'x' } })
     fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
-    expect(await screen.findByText('Email ou mot de passe incorrect')).toBeTruthy()
+    expect(await screen.findByText('E-mail ou mot de passe incorrect')).toBeTruthy()
   })
   it('champs vides : message sans appel réseau', async () => {
     h.session = null
@@ -158,13 +160,22 @@ describe('session hors ligne et états de repli', () => {
     expect(await screen.findByText(MSG_NO_CYBER)).toBeTruthy()
     expect(screen.getByText('ia:off unknown')).toBeTruthy()
   })
+  it("administrateur sans cyber : aucun message d'erreur affiché", async () => {
+    h.cyber = { data: null, error: null }
+    h.admin = true
+    mount()
+    expect(await screen.findByText('ia:off unknown')).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByText(MSG_NO_CYBER)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
   it('compte sans cyber à la connexion : message sur la page de connexion, déconnecté', async () => {
     await db.meta.clear()
     h.session = null
     h.cyber = { data: null, error: null }
     h.signIn.mockResolvedValue({ data: { user: { id: 'u1', email: 'a@b.ci' } }, error: null })
     mount()
-    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'a@b.ci' } })
+    fireEvent.change(await screen.findByLabelText('E-mail'), { target: { value: 'a@b.ci' } })
     fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'x' } })
     fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
     expect(await screen.findByText(MSG_NO_CYBER)).toBeTruthy()

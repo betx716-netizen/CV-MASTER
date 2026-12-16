@@ -70,12 +70,12 @@ export function WebcamCapture({ onCapture, onCancel, onUnavailable }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
-      <video ref={video} muted playsInline aria-label="Aperçu de la webcam" className="max-h-96 w-full rounded-md bg-black" />
+      <video ref={video} muted playsInline aria-label="Aperçu de la webcam" className="max-h-96 w-full rounded-2xl bg-black" />
       <div className="flex gap-2">
-        <button type="button" disabled={!ready} onClick={capture} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50">
+        <button type="button" disabled={!ready} onClick={capture} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-[#C9A84C] to-[#9A7B2C] px-5 py-2.5 text-sm font-black uppercase tracking-wider text-black disabled:opacity-50">
           Capturer
         </button>
-        <button type="button" onClick={() => { stop(); onCancel() }} className="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm text-slate-800 hover:bg-slate-50">
+        <button type="button" onClick={() => { stop(); onCancel() }} className="rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 hover:border-[#C9A84C]">
           Annuler
         </button>
       </div>

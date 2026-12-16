@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Target, X } from 'lucide-react'
+import { btnGold, inputLight } from '../ui/brand'
 import { runAi } from '../ai/client'
 import { createVersion, getCV } from '../store/cvs'
 import { applyTailor, parseTailorResult, tailorLabel, tailorTitle } from './apply'
@@ -22,7 +24,7 @@ type Props = {
   onClose?: () => void
 }
 
-const field = 'w-full rounded-md border border-slate-300 bg-white p-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200'
+const field = inputLight
 
 /** « Adapter à une offre » : l'IA ajuste profil et compétences, le score se calcule ici, le résultat devient une nouvelle version. */
 export function TailorPanel({ cvId, onOpen, onClose }: Props) {
@@ -68,43 +70,43 @@ export function TailorPanel({ cvId, onOpen, onClose }: Props) {
   }
 
   return (
-    <section aria-label="Adapter à une offre" className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+    <section aria-label="Adapter à une offre" className="flex flex-col gap-4 rounded-[2rem] bg-white p-7 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
       <div className="flex items-center">
-        <h2 className="text-base font-semibold text-slate-900">Adapter à une offre</h2>
+        <h2 className="flex items-center gap-2 text-2xl font-black italic tracking-tighter text-[#1B3A5C]"><Target size={22} className="text-[#C9A84C]" aria-hidden="true" />Adapter à une offre</h2>
         {onClose && (
-          <button type="button" onClick={onClose} aria-label="Fermer" className="ml-auto px-2 text-slate-600 hover:text-slate-900">×</button>
+          <button type="button" onClick={onClose} aria-label="Fermer" className="ml-auto rounded-full bg-stone-100 p-2 text-stone-600 transition hover:bg-stone-200"><X size={18} aria-hidden="true" /></button>
         )}
       </div>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-800">
+      <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-600">
         Titre de l'offre
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Facultatif — sinon, première ligne de l'offre" className={field} />
       </label>
-      <label className="flex flex-col gap-1 text-sm font-medium text-slate-800">
+      <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-600">
         Texte de l'offre
         <textarea value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Collez ici l'annonce complète" className={`${field} h-48`} />
       </label>
-      <p className="text-xs text-slate-600">L'IA reformule le profil et les puces d'expérience avec les mots de l'offre, et ordonne les compétences déjà présentes. Rien n'est inventé, l'original reste intact.</p>
+      <p className="text-xs leading-relaxed text-stone-600">L'IA reformule le profil et les puces d'expérience avec les mots de l'offre, et ordonne les compétences déjà présentes. Rien n'est inventé, l'original reste intact.</p>
       <button type="button" disabled={busy} onClick={() => void run()}
-        className="self-start rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50">
+        className={`${btnGold} self-start`}>
         {busy ? 'Adaptation…' : 'Adapter le CV'}
       </button>
-      {outcome?.kind === 'error' && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-800">{outcome.text}</p>}
-      {outcome?.kind === 'info' && <p role="status" className="rounded-md bg-blue-50 p-2 text-sm text-blue-900">{outcome.text}</p>}
+      {outcome?.kind === 'error' && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{outcome.text}</p>}
+      {outcome?.kind === 'info' && <p role="status" className="rounded-xl border border-[#C9A84C]/40 bg-[#C9A84C]/10 px-4 py-3 text-sm text-[#6b5420]">{outcome.text}</p>}
       {outcome?.kind === 'done' && (
-        <div role="status" className="flex flex-col gap-2 rounded-md bg-green-50 p-3 text-sm text-green-900">
-          <p className="font-semibold">Avant : {outcome.before} % → Après : {outcome.after} %</p>
+        <div role="status" className="flex flex-col gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <p className="text-base font-black">Avant : {outcome.before} % → Après : {outcome.after} %</p>
           {outcome.missing.length > 0 ? (
             <div>
               <p>Mots-clés de l'offre absents du CV. À ajouter seulement si le client a vraiment cette compétence :</p>
               <ul className="mt-1 flex flex-wrap gap-1">
-                {outcome.missing.map((k) => <li key={k} className="rounded bg-white px-2 py-0.5 text-slate-800 ring-1 ring-slate-300">{k}</li>)}
+                {outcome.missing.map((k) => <li key={k} className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-stone-800 ring-1 ring-stone-300">{k}</li>)}
               </ul>
             </div>
           ) : (
             <p>Tous les mots-clés de l'offre figurent dans le CV.</p>
           )}
           <button type="button" onClick={() => onOpen(outcome.versionId)}
-            className="self-start rounded-md bg-blue-700 px-4 py-2 font-medium text-white hover:bg-blue-800">
+            className={`${btnGold} self-start`}>
             Ouvrir la version adaptée
           </button>
         </div>

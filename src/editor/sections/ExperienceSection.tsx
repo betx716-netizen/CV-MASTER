@@ -10,7 +10,7 @@ export function ExperienceSection({ items, onChange, onAdd }: Props) {
     <Section id="experience" title={SECTION_TITLES.experience} hint="Alt+2 · Ctrl+Entrée pour ajouter">
       <div className="flex flex-col gap-3">
         {items.map((x, i) => (
-          <div key={x.id} className="rounded-md border border-slate-200 bg-slate-50 p-3">
+          <div key={x.id} className="rounded-2xl border border-stone-200 bg-stone-50/60 p-4">
             <div className="flex items-start gap-2">
               <div className="grid flex-1 grid-cols-2 gap-2">
                 <Field label="Poste" path={`experiences.${x.id}.role`} value={x.role} onChange={(v) => update(i, { role: v })} focusId={x.id} />
@@ -35,13 +35,13 @@ export function ExperienceSection({ items, onChange, onAdd }: Props) {
 function Bullets({ id, value, onChange }: { id: string; value: string[]; onChange: (v: string[]) => void }) {
   const imported = useImportedClass(`experiences.${id}.bullets`)
   return (
-    <label className="mt-2 flex flex-col gap-1 text-xs font-medium text-slate-600">
+    <label className="mt-2 flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-stone-600">
       Missions (une par ligne)
       <textarea
         rows={3}
         value={value.join('\n')}
         onChange={(e) => onChange(e.target.value.split('\n'))}
-        className={`w-full resize-y rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200${imported}`}
+        className={`w-full resize-y rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition focus:border-[#C9A84C] focus:bg-white focus:ring-4 focus:ring-[#C9A84C]/15 font-medium normal-case tracking-normal${imported}`}
       />
     </label>
   )

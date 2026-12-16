@@ -4,6 +4,8 @@ export const SECTION_TITLES = {
   experience: 'Expérience professionnelle',
   formation: 'Formation',
   competences: 'Compétences',
+  outils: 'Outils informatiques',
+  qualites: 'Qualités',
   langues: 'Langues',
   interets: "Centres d'intérêt",
 } as const
