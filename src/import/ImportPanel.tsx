@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, Camera, ClipboardPaste, FileUp, Mic, Sparkles } from 'lucide-react'
+import { DarkBackdrop, btnDark, btnGold, btnLight, inputLight, label } from '../ui/brand'
 import { runAi, type AiOutcome } from '../ai/client'
 import { mergeParsed } from '../ai/merge'
 import type { AiAction } from '../domain/ai'
@@ -32,8 +34,10 @@ type Props = {
   onBack?: () => void
 }
 
-const btn = 'rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50'
-const area = 'h-64 w-full rounded-md border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200'
+const btn = btnGold
+const area = `${inputLight} h-64 resize-none p-4`
+const TAB_ICONS = { coller: ClipboardPaste, photo: Camera, fichier: FileUp, dictee: Mic } as const
+const fileInput = 'block w-full rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50 p-6 text-sm text-stone-600 file:mr-4 file:rounded-xl file:border-0 file:bg-[#1B3A5C] file:px-4 file:py-2 file:text-xs file:font-black file:uppercase file:tracking-wider file:text-white hover:border-[#C9A84C]'
 
 /** Écran « Importer » : coller un message, photographier, charger un fichier ou dicter. */
 export function ImportPanel({ cvId, onImported, onBack }: Props) {
@@ -135,28 +139,37 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
   }
 
   return (
-    <div className="mx-auto flex h-screen max-w-3xl flex-col gap-4 p-4">
-      <header className="flex items-center gap-3">
+    <DarkBackdrop>
+    <div className="mx-auto flex min-h-screen max-w-3xl flex-col gap-5 px-6 py-6">
+      <header className="flex items-center gap-4">
         {onBack && (
-          <button type="button" onClick={onBack} className="rounded-md px-2 py-1 text-sm text-slate-700 hover:bg-slate-100">
-            ← Éditeur
+          <button type="button" onClick={onBack} className={btnDark}>
+            <ArrowLeft size={16} aria-hidden="true" />Éditeur
           </button>
         )}
-        <h1 className="text-lg font-semibold text-slate-900">Importer</h1>
+        <div>
+          <p className={label}>Remplir le CV automatiquement</p>
+          <h1 className="text-3xl font-black italic tracking-tighter text-white">Importer <span className="not-italic text-[#C9A84C]">IA</span></h1>
+        </div>
       </header>
 
-      <div role="tablist" aria-label="Source de l'import" className="flex gap-1 border-b border-slate-200">
-        {TABS.map((t) => (
+      <div className="flex flex-col gap-5 rounded-[2rem] bg-white p-6 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+      <div role="tablist" aria-label="Source de l'import" className="grid grid-cols-4 gap-1 rounded-2xl bg-stone-100 p-1">
+        {TABS.map((t) => {
+          const Icon = TAB_ICONS[t.id as keyof typeof TAB_ICONS]
+          return (
           <button key={t.id} type="button" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === t.id ? 'border-blue-700 font-semibold text-blue-800' : 'border-transparent text-slate-600 hover:text-slate-900'}`}>
+            className={`flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition ${tab === t.id ? 'bg-[#050505] text-white shadow-md' : 'text-stone-500 hover:text-stone-900'}`}>
+            {Icon && <Icon size={16} aria-hidden="true" className={tab === t.id ? 'text-[#C9A84C]' : ''} />}
             {t.label}
           </button>
-        ))}
+          )
+        })}
       </div>
 
       {banner && (
-        <p role="alert" className={`rounded-md border px-3 py-2 text-sm ${banner.tone === 'error' ? 'border-red-300 bg-red-50 text-red-800' : 'border-blue-200 bg-blue-50 text-blue-900'}`}>
+        <p role="alert" className={`rounded-xl border px-4 py-3 text-sm font-medium ${banner.tone === 'error' ? 'border-red-200 bg-red-50 text-red-800' : 'border-[#C9A84C]/40 bg-[#C9A84C]/10 text-[#6b5420]'}`}>
           {banner.text}
         </p>
       )}
@@ -171,9 +184,9 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
         )}
         {tab === 'photo' && (
           <>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-400">
               Photo du CV
-              <input type="file" accept="image/*" capture="environment" aria-label="Photo du CV" disabled={busy}
+              <input type="file" accept="image/*" capture="environment" aria-label="Photo du CV" disabled={busy} className={fileInput}
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   if (f) {
@@ -196,20 +209,20 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
                 }}
               />
             ) : (
-              <button type="button" className={`${btn} self-start`} disabled={busy} onClick={() => { setBanner(null); setCamera(true) }}>
-                Prendre une photo
+              <button type="button" className={`${btnLight} self-start`} disabled={busy} onClick={() => { setBanner(null); setCamera(true) }}>
+                <Camera size={16} aria-hidden="true" />Prendre une photo
               </button>
             )}
             {photo && !busy && banner?.tone === 'error' && <button type="button" className={btn} onClick={() => void sendPhoto(photo)}>Réessayer</button>}
-            {busy && <p className="text-sm text-slate-600">Analyse en cours…</p>}
+            {busy && <p className="text-sm font-medium text-stone-500">Analyse en cours…</p>}
           </>
         )}
         {tab === 'fichier' && (
           <>
-            <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+            <label className="flex flex-col gap-2 text-[11px] font-black uppercase tracking-[0.2em] text-stone-400">
               Fichier Word ou PDF
               <input type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                aria-label="Fichier Word ou PDF" disabled={busy}
+                aria-label="Fichier Word ou PDF" disabled={busy} className={fileInput}
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   if (f) void sendFile(f)
@@ -226,7 +239,7 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
         {tab === 'dictee' &&
           (isDictationSupported() ? (
             <>
-              <button type="button" className={btn} onClick={toggleDictation} aria-pressed={listening}>
+              <button type="button" className={`${btnLight} self-start`} onClick={toggleDictation} aria-pressed={listening}>
                 {listening ? 'Arrêter la dictée' : 'Démarrer la dictée'}
               </button>
               <textarea aria-label="Texte dicté" className={area} value={spoken} readOnly={listening} onChange={(e) => setSpoken(e.target.value)}
@@ -234,17 +247,20 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
               <Action disabled={busy || listening} onClick={() => void sendText(spoken)} busy={busy} />
             </>
           ) : (
-            <p className="rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-700">{MSG_NO_DICTATION}</p>
+            <p className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600">{MSG_NO_DICTATION}</p>
           ))}
       </div>
+      </div>
+      <p className="text-center text-xs text-stone-500">L'IA ne remplace jamais ce qui est déjà saisi : elle complète, et les champs ajoutés sont surlignés.</p>
     </div>
+    </DarkBackdrop>
   )
 }
 
 function Action({ onClick, disabled, busy }: { onClick: () => void; disabled: boolean; busy: boolean }): ReactNode {
   return (
     <button type="button" className={`${btn} self-start`} onClick={onClick} disabled={disabled}>
-      {busy ? 'Analyse en cours…' : 'Analyser'}
+      {!busy && <Sparkles size={16} aria-hidden="true" />}{busy ? 'Analyse en cours…' : 'Analyser'}
     </button>
   )
 }

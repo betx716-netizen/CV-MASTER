@@ -1,4 +1,6 @@
 import { AccountBar } from '../account/UsageBadge'
+import { ArrowLeft, Info, MessageSquareText, Printer, Target, Upload } from 'lucide-react'
+import { btnDark, btnGold } from '../ui/brand'
 import { useAccount } from '../account/AccountContext'
 import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CV, PaperSize } from '../domain/cv'
@@ -231,69 +233,77 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
     return () => clearTimeout(t)
   }, [loaded, highlight])
 
-  if (missing) return <p className="p-8 text-slate-600">CV introuvable.</p>
-  if (!cv || !preview) return <p className="p-8 text-slate-500">Chargement…</p>
+  if (missing) return <p className="min-h-screen bg-[#050505] p-8 text-stone-400">CV introuvable.</p>
+  if (!cv || !preview) return <p className="min-h-screen bg-[#050505] p-8 text-xs font-black uppercase tracking-[0.3em] text-stone-500">Chargement…</p>
 
   const onFocus = (e: React.FocusEvent) => {
     const s = (e.target as HTMLElement).closest<HTMLElement>('[data-section]')?.dataset.section
     if (s) current.current = s as TitledSection | 'identite'
   }
 
+  const aiOff = !aiEnabled ? (aiOffReason ?? 'IA indisponible') : null
   return (
-    <div className="flex h-screen flex-col bg-slate-100">
-      <header className="no-print flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-2">
-        {onBack && (
-          <button type="button" onClick={onBack} className="rounded-md px-2 py-1 text-sm text-slate-700 hover:bg-slate-100">
-            ← Clients
-          </button>
-        )}
-        <h1 className="truncate text-base font-semibold text-slate-900">
-          {[cv.identity.firstName, cv.identity.lastName].filter(Boolean).join(' ') || 'Nouveau CV'}
-          <span className="ml-2 text-sm font-normal text-slate-500">{cv.label}</span>
-        </h1>
-        <span role="status" className={`text-xs ${status === 'error' ? 'font-medium text-red-600' : 'text-slate-500'}`}>
-          {STATUS_TEXT[status]}
-        </span>
-        {onOpenCv && versions.length > 1 && (
-          <select aria-label="Version du CV" value={cv.id} onChange={(e) => e.target.value !== cv.id && onOpenCv(e.target.value)}
-            className="max-w-48 truncate rounded-md border border-blue-700 bg-blue-50 px-2 py-1 text-sm font-medium text-blue-900">
-            {versions.map((v) => (
-              <option key={v.id} value={v.id}>{`V${v.version} · ${v.label}${v.id === cv.id ? ' (en cours)' : ''}`}</option>
-            ))}
-          </select>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          <AccountBar />
+    <div className="flex h-screen flex-col bg-[#0a0a0a]">
+      <header className="no-print border-b border-white/5 bg-[#050505] text-white">
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          {onBack && (
+            <button type="button" onClick={onBack} className={btnDark} title="Retour au tableau de bord">
+              <ArrowLeft size={16} aria-hidden="true" />Clients
+            </button>
+          )}
+          <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#C9A84C] to-[#9A7B2C] text-sm font-black italic text-black">M</span>
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-black italic leading-tight tracking-tight text-white">
+              {[cv.identity.firstName, cv.identity.lastName].filter(Boolean).join(' ') || 'Nouveau CV'}
+              <span className="ml-2 text-xs font-bold not-italic text-stone-500">{cv.label}</span>
+            </h1>
+            <span role="status" className={`flex items-center gap-1 text-[11px] font-semibold ${status === 'error' ? 'text-red-400' : status === 'saving' ? 'text-stone-400' : 'text-emerald-400'}`}>
+              {STATUS_TEXT[status]}
+            </span>
+          </div>
+          {onOpenCv && versions.length > 1 && (
+            <select aria-label="Version du CV" value={cv.id} onChange={(e) => e.target.value !== cv.id && onOpenCv(e.target.value)}
+              className="max-w-52 truncate rounded-xl border border-[#C9A84C]/40 bg-[#C9A84C]/10 px-3 py-1.5 text-xs font-bold text-[#E5C977] outline-none focus:border-[#C9A84C] [&>option]:bg-[#111] [&>option]:text-white">
+              {versions.map((v) => (
+                <option key={v.id} value={v.id}>{`V${v.version} · ${v.label}${v.id === cv.id ? ' (en cours)' : ''}`}</option>
+              ))}
+            </select>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            <AccountBar />
+            <button type="button" onClick={() => exportPdf(cv)} title="Ctrl+P · Ctrl+S" className={`${btnGold} ml-1`}>
+              <Printer size={16} aria-hidden="true" />Imprimer / PDF
+            </button>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 border-t border-white/5 px-4 py-2">
           {onGuided && (
             <button type="button" onClick={onGuided}
-              className={`rounded-md border px-3 py-1.5 text-sm ${isEmpty(cv) ? 'border-blue-700 bg-blue-50 font-medium text-blue-800' : 'border-slate-300 bg-white text-slate-800'} hover:bg-blue-100`}>
-              Entretien guidé
+              className={`${btnDark} py-1.5 ${isEmpty(cv) ? 'border-[#C9A84C]/60 bg-[#C9A84C]/10 text-[#E5C977]' : ''}`}>
+              <MessageSquareText size={15} aria-hidden="true" />Entretien guidé
             </button>
           )}
           {onImport && (
-            <button type="button" onClick={onImport} disabled={!aiEnabled} title={aiOffReason ?? undefined}
-              className="disabled:cursor-not-allowed disabled:opacity-50 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
-              Importer
+            <button type="button" onClick={onImport} disabled={!aiEnabled} title={aiOffReason ?? undefined} className={`${btnDark} py-1.5`}>
+              <Upload size={15} aria-hidden="true" />Importer
             </button>
           )}
           {onOpenCv && (
-            <button type="button" onClick={() => void openTailor()} disabled={!aiEnabled} title={aiOffReason ?? undefined}
-              className="disabled:cursor-not-allowed disabled:opacity-50 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
-              Adapter à une offre
+            <button type="button" onClick={() => void openTailor()} disabled={!aiEnabled} title={aiOffReason ?? undefined} className={`${btnDark} py-1.5`}>
+              <Target size={15} aria-hidden="true" />Adapter à une offre
             </button>
           )}
-          <button type="button" onClick={() => exportPdf(cv)} title="Ctrl+P"
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
-            Imprimer
-          </button>
-          <button type="button" onClick={() => exportPdf(cv)} title="Ctrl+S"
-            className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800">
-            PDF
-          </button>
+          {aiOff && (onImport || onOpenCv) && (
+            <span className="ml-1 inline-flex min-w-0 items-center gap-1.5 text-xs text-amber-200/80">
+              <Info size={14} className="shrink-0" aria-hidden="true" />
+              <span className="truncate">Import et adaptation indisponibles : {aiOff}</span>
+            </span>
+          )}
+          <span className="ml-auto hidden text-[11px] text-stone-500 xl:inline">Alt+1…6 rubriques · Ctrl+Entrée ajouter · Ctrl+P imprimer</span>
         </div>
       </header>
       {tailoring && onOpenCv && (
-        <div className="no-print fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-6">
+        <div className="no-print fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/70 p-6 backdrop-blur-sm">
           <div className="w-full max-w-xl">
             <TailorPanel cvId={cvId} onOpen={(id) => { setTailoring(false); onOpenCv(id) }} onClose={() => setTailoring(false)} />
           </div>
@@ -301,7 +311,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
       )}
       <div className="flex min-h-0 flex-1">
         <HighlightContext.Provider value={active}>
-        <div ref={formRef} onFocus={onFocus} className="no-print flex w-[46%] min-w-[420px] flex-col gap-3 overflow-y-auto p-4">
+        <div ref={formRef} onFocus={onFocus} className="no-print flex w-[46%] min-w-[420px] flex-col gap-4 overflow-y-auto bg-stone-100 p-5">
           <IdentitySection value={cv.identity} onChange={(identity) => update((c) => ({ ...c, identity }))} />
           <ProfileSection value={cv.profile} onChange={(profile) => update((c) => ({ ...c, profile }))} />
           <ExperienceSection items={cv.experiences} onChange={(experiences) => update((c) => ({ ...c, experiences }))} onAdd={() => addItem('experience')} />
@@ -321,7 +331,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
             fitOnePage={fitOnePage} onFitOnePage={setFitOnePage} />
           <PageOptions paperSize={cv.paperSize} fontScale={cv.fontScale}
             onPaperSize={(paperSize) => update((c) => ({ ...c, paperSize }))} onFontScale={(fontScale) => update((c) => ({ ...c, fontScale }))} />
-          <p className="pb-4 text-xs text-slate-500">
+          <p className="pb-4 text-xs text-stone-500">
             Raccourcis : Alt+1 à 6 = rubriques · Ctrl+Entrée = ajouter · Ctrl+P = imprimer · Ctrl+S = PDF
           </p>
         </div>
@@ -361,7 +371,7 @@ function PreviewPane({ paperSize, children }: { paperSize: PaperSize; children: 
   }, [paperSize])
   return (
     <div ref={ref} data-testid="apercu" style={{ '--preview-scale': scale } as CSSProperties}
-      className="cv-preview flex-1 overflow-y-auto overflow-x-hidden bg-slate-200 p-6 print:overflow-visible print:bg-white print:p-0">
+      className="cv-preview cv-preview-dark flex-1 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] bg-[radial-gradient(ellipse_at_top,rgba(27,58,92,0.45),transparent_60%)] p-6 print:overflow-visible print:bg-white print:bg-none print:p-0">
       {children}
     </div>
   )

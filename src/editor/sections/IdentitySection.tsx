@@ -29,11 +29,11 @@ export function IdentitySection({ value, onChange }: { value: Identity; onChange
         <Field label="Ville" path="identity.city" value={value.city} onChange={set('city')} />
         <Field label="Site web / LinkedIn" path="identity.website" value={value.website} onChange={set('website')} placeholder="linkedin.com/in/…" />
         <div className="col-span-2 flex items-center gap-3">
-          {value.photo && <img src={value.photo} alt="Photo du CV" className="h-14 w-14 rounded-md object-cover" />}
+          {value.photo && <img src={value.photo} alt="Photo du CV" className="h-14 w-14 rounded-2xl ring-2 ring-[#C9A84C]/40 object-cover" />}
           <input ref={fileRef} type="file" accept="image/*" aria-label="Choisir une photo" className="hidden"
             onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
           <button type="button" onClick={() => fileRef.current?.click()}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-50">
+            className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:border-[#C9A84C]">
             {value.photo ? 'Changer la photo' : 'Ajouter une photo'}
           </button>
           {value.photo && (

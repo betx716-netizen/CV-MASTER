@@ -84,7 +84,7 @@ describe('Editor', () => {
     expect(spy).toHaveBeenCalledTimes(1)
     fireEvent.keyDown(window, { key: 's', ctrlKey: true })
     expect(spy).toHaveBeenCalledTimes(2)
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Imprimer / PDF' }))
     expect(spy).toHaveBeenCalledTimes(3)
     expect(spy.mock.calls.every(([cv]) => cv.id === cv0.id)).toBe(true) // toujours le CV ouvert : nom de fichier CV_<Nom>_<Prénom>
   })

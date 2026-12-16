@@ -2,9 +2,10 @@
 
 body {
   margin: 0;
-  background: #f1f5f9;
+  background: #050505;
   color: #0f172a;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Champs remplis par un import, surlignés quelques secondes pour vérification. */
@@ -12,4 +13,14 @@ body {
   background-color: #fef9c3 !important;
   border-color: #ca8a04 !important;
   transition: background-color 0.4s;
+}
+
+/* Aperçu sur fond sombre : page A4 posée, ombre portée profonde (écran seulement). */
+@media screen {
+  .cv-preview-dark .a4-page { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 30px 80px rgba(0, 0, 0, 0.7); }
+  .cv-preview-dark::-webkit-scrollbar, .cv-preview-dark ~ *::-webkit-scrollbar { width: 10px; }
+  .cv-preview-dark::-webkit-scrollbar-thumb { background: #262626; border-radius: 8px; }
+}
+@media print {
+  body { background: #fff; }
 }

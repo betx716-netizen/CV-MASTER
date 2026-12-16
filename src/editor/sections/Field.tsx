@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 
 const input =
-  'w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200'
+  'w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-900 outline-none transition placeholder:text-stone-400 focus:border-[#C9A84C] focus:bg-white focus:ring-4 focus:ring-[#C9A84C]/15 font-medium normal-case tracking-normal'
 
 /** Chemins des champs à surligner après un import (voir import/changed.ts). */
 export const HighlightContext = createContext<ReadonlySet<string>>(new Set())
@@ -28,7 +28,7 @@ type Props = {
 export function Field({ label, value, onChange, placeholder, type = 'text', className = '', focusId, path }: Props) {
   const imported = useImportedClass(path)
   return (
-    <label className={`flex flex-col gap-1 text-xs font-medium text-slate-600 ${className}`}>
+    <label className={`flex flex-col gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-stone-400 ${className}`}>
       {label}
       <input
         type={type}
@@ -44,10 +44,12 @@ export function Field({ label, value, onChange, placeholder, type = 'text', clas
 
 export function Section({ id, title, hint, children }: { id: string; title: string; hint?: string; children: ReactNode }) {
   return (
-    <section data-section={id} tabIndex={-1} className="scroll-mt-4 rounded-lg border border-slate-200 bg-white p-4 focus:outline-none">
-      <div className="mb-3 flex items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-        {hint && <span className="text-xs text-slate-400">{hint}</span>}
+    <section data-section={id} tabIndex={-1} className="scroll-mt-4 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm transition focus:outline-none focus-within:border-[#C9A84C]/60">
+      <div className="mb-4 flex items-baseline justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-black uppercase italic tracking-tight text-[#1B3A5C]">
+          <span aria-hidden="true" className="h-4 w-1 rounded-full bg-gradient-to-b from-[#C9A84C] to-[#9A7B2C]" />{title}
+        </h2>
+        {hint && <span className="text-[10px] font-medium text-stone-400">{hint}</span>}
       </div>
       {children}
     </section>
@@ -59,7 +61,7 @@ export function AddButton({ label, onClick }: { label: string; onClick: () => vo
     <button
       type="button"
       onClick={onClick}
-      className="mt-2 rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-sm text-blue-700 hover:border-blue-500 hover:bg-blue-50"
+      className="mt-3 w-full rounded-xl border border-dashed border-stone-300 px-3 py-2 text-xs font-black uppercase tracking-wider text-[#9A7B2C] transition hover:border-[#C9A84C] hover:bg-[#C9A84C]/5"
     >
       + {label}
     </button>
@@ -69,7 +71,7 @@ export function AddButton({ label, onClick }: { label: string; onClick: () => vo
 export function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-label={label} title={label}
-      className="rounded px-2 text-lg leading-none text-slate-400 hover:bg-red-50 hover:text-red-600">
+      className="rounded-lg px-2 text-lg leading-none text-stone-300 transition hover:bg-red-50 hover:text-red-600">
       ×
     </button>
   )

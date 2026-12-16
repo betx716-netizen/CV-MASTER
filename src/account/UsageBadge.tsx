@@ -3,6 +3,8 @@ import { getAiUsage, type AiUsage } from '../ai/client'
 import { onAiUsage } from '../ai/events'
 import { useOnline } from '../app/online'
 import { useAccount } from './AccountContext'
+import { LogOut, Shield, Sparkles, WifiOff } from 'lucide-react'
+import { btnGhost } from '../ui/brand'
 
 /** Compteur IA du jour : « 12/30 aujourd'hui », ou « IA : —/30 » tant qu'aucun appel n'a eu lieu aujourd'hui. */
 export function UsageBadge() {
@@ -25,10 +27,21 @@ export function UsageBadge() {
   const current = usage && (!today || usage.serverDate >= today) ? usage : null
   const limit = current?.limit ?? subscription?.dailyLimit
   const text = current ? `${current.used}/${current.limit} aujourd'hui` : `IA : —/${limit ?? '—'}`
+  const pct = current && current.limit > 0 ? Math.min(100, (current.used / current.limit) * 100) : 0
+  const low = pct >= 85
   return (
-    <span data-testid="usage-badge" title="Actions IA utilisées aujourd'hui par votre cyber"
-      className="rounded-full border border-slate-300 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-      {text}
+    <span title="Actions IA utilisées aujourd'hui par votre cyber"
+      className="inline-flex items-center gap-2.5 rounded-full border border-white/10 bg-white/5 py-1 pl-2.5 pr-3">
+      <Sparkles size={14} className="text-[#C9A84C]" aria-hidden="true" />
+      <span className="flex flex-col gap-1">
+        <span className="text-[11px] font-bold leading-none text-stone-200">
+          <span data-testid="usage-badge">{text}</span>
+          <span className="ml-1 font-black uppercase tracking-widest text-stone-500">IA</span>
+        </span>
+        <span aria-hidden="true" className="block h-1 w-24 overflow-hidden rounded-full bg-white/10">
+          <span className={`block h-full rounded-full ${low ? 'bg-amber-400' : 'bg-gradient-to-r from-[#9A7B2C] to-[#E5C977]'}`} style={{ width: `${pct}%` }} />
+        </span>
+      </span>
     </span>
   )
 }
@@ -40,16 +53,17 @@ export function AccountBar() {
   return (
     <span className="no-print flex items-center gap-2">
       {!online && (
-        <span role="status" className="rounded-full border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+        <span role="status" className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-3 py-1 text-xs font-bold text-amber-200">
+          <WifiOff size={13} aria-hidden="true" />
           Hors connexion
         </span>
       )}
       <UsageBadge />
       {isAdmin && (
-        <a href="#/admin" className="rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100">Administration</a>
+        <a href="#/admin" className={btnGhost}><Shield size={14} aria-hidden="true" />Administration</a>
       )}
-      <button type="button" onClick={logout} className="rounded-md px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">
-        Se déconnecter
+      <button type="button" onClick={logout} title="Se déconnecter" className={btnGhost}>
+        <LogOut size={14} aria-hidden="true" />Se déconnecter
       </button>
     </span>
   )

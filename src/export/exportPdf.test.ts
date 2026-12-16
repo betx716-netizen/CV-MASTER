@@ -24,7 +24,7 @@ describe('pdfTitle', () => {
 describe('exportPdf', () => {
   let print: ReturnType<typeof vi.spyOn>
   beforeEach(() => {
-    document.title = 'CV Cyber'
+    document.title = 'Magic CV Pro'
     print = vi.spyOn(window, 'print').mockImplementation(() => {})
   })
   afterEach(() => vi.restoreAllMocks())
@@ -37,7 +37,7 @@ describe('exportPdf', () => {
     expect(during).toBe('CV_Kouassi_Aya')
     expect(document.title).toBe('CV_Kouassi_Aya') // l’impression a pu rendre la main avant la fin du dialogue
     window.dispatchEvent(new Event('afterprint'))
-    expect(document.title).toBe('CV Cyber')
+    expect(document.title).toBe('Magic CV Pro')
   })
 
   it('deux exports avant afterprint : le titre d’origine est quand même restauré', () => {
@@ -45,7 +45,7 @@ describe('exportPdf', () => {
     exportPdf(cvOf('Awa', 'Diallo'))
     expect(document.title).toBe('CV_Diallo_Awa')
     window.dispatchEvent(new Event('afterprint'))
-    expect(document.title).toBe('CV Cyber')
+    expect(document.title).toBe('Magic CV Pro')
   })
 
   it('titre restauré aussi si l’impression échoue', () => {
@@ -53,6 +53,6 @@ describe('exportPdf', () => {
       throw new Error('bloqué')
     })
     expect(() => exportPdf(cvOf('Aya', 'Kouassi'))).toThrow('bloqué')
-    expect(document.title).toBe('CV Cyber')
+    expect(document.title).toBe('Magic CV Pro')
   })
 })

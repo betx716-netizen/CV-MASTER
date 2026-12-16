@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   cyber: { data: { id: 'c1', name: 'Cyber Test', daily_ai_limit: 30 }, error: null } as { data: unknown; error: unknown },
   sub: { data: { paid_until: '2026-12-31' }, error: null } as { data: unknown; error: unknown },
   today: { data: '2026-12-16', error: null } as { data: unknown; error: unknown },
+  admin: false,
 }))
 
 vi.mock('@supabase/supabase-js', () => ({
@@ -29,7 +30,7 @@ vi.mock('@supabase/supabase-js', () => ({
     }
     return {
       from: query,
-      rpc: async () => h.today,
+      rpc: async (name: string) => (name === 'is_admin' ? { data: h.admin, error: null } : h.today),
       auth: {
         getSession: async () => ({ data: { session: h.session } }),
         signInWithPassword: h.signIn,
@@ -54,6 +55,7 @@ beforeEach(async () => {
   h.cyber = { data: { id: 'c1', name: 'Cyber Test', daily_ai_limit: 30 }, error: null }
   h.sub = { data: { paid_until: '2026-12-31' }, error: null }
   h.today = { data: '2026-12-16', error: null }
+  h.admin = false
   h.signIn.mockReset()
   h.signOut.mockClear()
   online = true
@@ -157,6 +159,15 @@ describe('session hors ligne et états de repli', () => {
     mount()
     expect(await screen.findByText(MSG_NO_CYBER)).toBeTruthy()
     expect(screen.getByText('ia:off unknown')).toBeTruthy()
+  })
+  it("administrateur sans cyber : aucun message d'erreur affiché", async () => {
+    h.cyber = { data: null, error: null }
+    h.admin = true
+    mount()
+    expect(await screen.findByText('ia:off unknown')).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByText(MSG_NO_CYBER)).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
   it('compte sans cyber à la connexion : message sur la page de connexion, déconnecté', async () => {
     await db.meta.clear()
