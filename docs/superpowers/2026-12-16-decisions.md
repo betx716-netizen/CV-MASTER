@@ -32,3 +32,4 @@
 - Task 12: minor (deferred): pg_temp dans search_path ; test anon sur les 4 fonctions ; bandeau "Aucun cyber" pour admin (task-12-review.md)
 - Task 13: minor (deferred): cache lazy-assets sans expiration ; chunk supabase non précaché ; listener keydown recréé ; flushPendingAtStart hors ligne/déconnecté ; autoUpdate pendant la saisie (task-13-review.md)
 - Final: fix wave 0ef84b4 — re-review clean. minor (deferred): vidage non relancé après 401 avant prochain retour réseau ; createVersion sans transaction
+- Correction finale : avis IA écrits en transaction (plus de perte d'avis simultanés) ; test d'ordre rendu indépendant de l'ordre de demandes créées dans la même milliseconde.

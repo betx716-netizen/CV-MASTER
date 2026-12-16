@@ -159,7 +159,8 @@ describe('flushQueue — rien n’est perdu en silence', () => {
     await flushQueue()
     expect(await status()).toEqual(['failed', 'failed', 'failed'])
     const notices = await getAiNotices()
-    expect(notices.map((n) => n.cvId)).toEqual(['cv1', 'cv2', 'cv3'])
+    // Ordre non garanti entre demandes créées dans la même milliseconde : on vérifie l'ensemble.
+    expect(notices.map((n) => n.cvId).sort()).toEqual(['cv1', 'cv2', 'cv3'])
     expect(notices[0].message).toBe("Une demande IA n'a pas pu être traitée — refaites l'import")
   })
 

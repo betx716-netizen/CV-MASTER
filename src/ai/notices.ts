@@ -8,11 +8,15 @@ export async function getAiNotices(): Promise<AiNotice[]> {
 }
 
 export async function addAiNotice(n: AiNotice): Promise<void> {
-  await db.meta.put({ key: 'aiNotices', value: [...(await getAiNotices()), n] })
+  await db.transaction('rw', db.meta, async () => {
+    await db.meta.put({ key: 'aiNotices', value: [...(await getAiNotices()), n] })
+  })
   emitAiNotice()
 }
 
 export async function dismissAiNotice(versionId: string): Promise<void> {
-  await db.meta.put({ key: 'aiNotices', value: (await getAiNotices()).filter((n) => n.versionId !== versionId) })
+  await db.transaction('rw', db.meta, async () => {
+    await db.meta.put({ key: 'aiNotices', value: (await getAiNotices()).filter((n) => n.versionId !== versionId) })
+  })
   emitAiNotice()
 }
