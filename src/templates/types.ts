@@ -52,6 +52,11 @@ export type TemplateDef = {
   photoInSidebar?: boolean
   main: SectionKey[]
   side: SectionKey[]
+  /**
+   * Rubriques que l'équilibrage peut passer dans l'autre colonne (placement par défaut : `main` / `side`).
+   * Les autres restent épinglées. Ignoré sur une colonne.
+   */
+  movable?: SectionKey[]
   Header: (props: HeaderProps) => ReactNode
   /** Bandeau des pages suivantes (« Nom — Page 2 »). */
   Continuation: (props: PageChromeProps) => ReactNode

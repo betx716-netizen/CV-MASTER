@@ -12,6 +12,7 @@ export const elegant: TemplateDef = {
   headerIn: 'band',
   main: ['experience'],
   side: ['profil', 'formation', 'langues', 'competences', 'qualites', 'interets', 'outils'],
+  movable: ['competences', 'outils', 'qualites', 'langues', 'interets', 'formation'],
   Header: makeHeader({ photo: 'before', contacts: 'below' }),
   Continuation,
   Footer,

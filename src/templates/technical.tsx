@@ -12,6 +12,7 @@ export const technical: TemplateDef = {
   headerIn: 'side',
   main: ['profil', 'experience', 'formation'],
   side: ['competences', 'langues', 'outils', 'qualites', 'interets'],
+  movable: ['competences', 'outils', 'qualites', 'langues', 'interets'],
   Header: makeHeader({ photo: 'before', contacts: 'below', website: true }),
   Continuation,
   Footer,

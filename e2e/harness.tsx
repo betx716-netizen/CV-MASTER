@@ -28,4 +28,22 @@ if (params.get('bigexp') === '1') {
     { ...demoCV.experiences[0], bullets: Array.from({ length: 70 }, (_, i) => `Mission détaillée numéro ${i + 1}`) },
   ]
 }
+// Cas d'équilibrage des colonnes : short (1 expérience), medium (expériences nombreuses), skills (listes longues).
+const kase = params.get('case')
+if (kase === 'short') cv.experiences = demoCV.experiences.slice(0, 1)
+if (kase === 'medium') {
+  cv.experiences = Array.from({ length: 6 }, (_, i) => ({
+    ...demoCV.experiences[i % 3],
+    id: `m${i}`,
+    bullets: [...demoCV.experiences[0].bullets, 'Coordination avec les transitaires et les compagnies maritimes'],
+  }))
+}
+if (kase === 'skills') {
+  cv.experiences = demoCV.experiences.slice(0, 2)
+  cv.skills = Array.from({ length: 30 }, (_, i) => `Compétence métier ${i + 1}`)
+  cv.itTools = Array.from({ length: 12 }, (_, i) => `Logiciel ${i + 1}`)
+  cv.softSkills = Array.from({ length: 10 }, (_, i) => `Qualité ${i + 1}`)
+  cv.languages = Array.from({ length: 6 }, (_, i) => ({ name: `Langue ${i + 1}`, level: 'courant' }))
+  cv.interests = Array.from({ length: 8 }, (_, i) => `Loisir ${i + 1}`)
+}
 createRoot(document.getElementById('root')!).render(<CvDocument cv={cv} fitOnePage={params.get('fit') === '1'} />)

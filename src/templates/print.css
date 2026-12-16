@@ -91,11 +91,12 @@
 .cv-contact-web::before { content: "\2295"; }
 
 /* Conteneur caché qui sert à mesurer les blocs. */
+.cv-fit-note { margin: 0 0 8px; font-size: 12px; color: #78716c; text-align: center; }
 .cv-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
 
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-  .no-print, .cv-measure { display: none !important; }
+  .no-print, .cv-measure, .cv-fit-note { display: none !important; }
   .cv-document { display: block; gap: 0; }
   .a4-page { box-shadow: none; break-after: page; }
   .a4-page:last-child { break-after: auto; }
