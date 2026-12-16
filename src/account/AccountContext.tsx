@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { graceDaysLeft, graceStatus, type SubscriptionStatus } from './grace'
-import { getSession, MSG_NO_CYBER, refreshSubscription, signOut } from './session'
+import { getSession, MSG_NO_CYBER, MSG_SESSION_EXPIRED, refreshSubscription, signOut } from './session'
 import { getAccount, getSubscription, onSubscriptionChange, saveAccount, type SubscriptionMeta } from './subscription'
+import { db } from '../store/db'
 import { LoginPage } from './LoginPage'
 
 export const MSG_EXPIRED_BANNER = 'Abonnement expiré — contactez votre fournisseur pour le renouveler'
@@ -30,6 +31,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   /** Vérification serveur réussie pendant cette session de l'appli. */
   const [verified, setVerified] = useState(false)
   const [noCyber, setNoCyber] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
   const [now, setNow] = useState(() => new Date())
 
   const check = useCallback(async () => {
@@ -40,6 +42,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setNoCyber(false)
     }
     if (r === 'no-cyber') setNoCyber(true)
+    if (r === 'auth') {
+      await signOut()
+      setLoggedIn(false)
+      setVerified(false)
+      setSub(null)
+      setNotice(MSG_SESSION_EXPIRED)
+      return
+    }
     setSub(await getSubscription())
   }, [])
 
@@ -48,13 +58,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     void (async () => {
       // « Connecté » = compte enregistré sur ce poste, sans dépendre d'un jeton encore valide (hors ligne).
       let account = await getAccount()
-      if (!account) {
+      // Reprise des postes connectés avant du compte local : une seule fois, jamais après une déconnexion.
+      const migrated = (await db.meta.get('accountMigrated'))?.value === true
+      if (!account && !migrated) {
         const session = await getSession() // poste connecté avant cette version
         if (session) {
           account = { userId: session.user.id, email: session.user.email ?? '' }
           await saveAccount(account)
         }
       }
+      await db.meta.put({ key: 'accountMigrated', value: true })
       if (!alive) return
       setLoggedIn(!!account)
       setSub(await getSubscription())
@@ -95,7 +108,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   if (!ready) return <p className="p-8 text-slate-500">Chargement…</p>
   if (!loggedIn) {
-    return <LoginPage onLoggedIn={() => { setLoggedIn(true); setVerified(true); void getSubscription().then(setSub) }} />
+    return <LoginPage notice={notice} onLoggedIn={() => { setLoggedIn(true); setVerified(true); void getSubscription().then(setSub) }} />
   }
 
   return (

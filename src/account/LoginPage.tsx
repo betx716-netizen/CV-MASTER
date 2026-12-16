@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { signIn } from './session'
 
 /** Connexion du compte du cyber (email + mot de passe). La session reste en place sur ce poste. */
-export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
+export function LoginPage({ onLoggedIn, notice }: { onLoggedIn: () => void; notice?: string | null }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(notice ?? null)
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: FormEvent) => {

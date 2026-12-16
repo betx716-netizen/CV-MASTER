@@ -48,6 +48,7 @@ const mount = () => render(<AccountProvider><Probe /><UsageBadge /></AccountProv
 let online = true
 beforeEach(async () => {
   await db.meta.clear()
+  await db.meta.put({ key: 'accountMigrated', value: true })
   h.session = { access_token: 't', user: { id: 'u1', email: 'a@b.ci' } }
   await db.meta.put({ key: 'account', value: { userId: 'u1', email: 'a@b.ci' } })
   h.cyber = { data: { id: 'c1', name: 'Cyber Test', daily_ai_limit: 30 }, error: null }
@@ -192,5 +193,26 @@ describe('session hors ligne et états de repli', () => {
     mount()
     await waitFor(async () => expect((await getSubscription())?.cyberName).toBe('Cyber Test'))
     expect((await getSubscription())?.lastServerDate).toBe('2026-12-18')
+  })
+  it('déconnexion hors ligne avec jeton expiré, puis redémarrage : page de connexion (pas de reprise de l’ancienne session)', async () => {
+    online = false
+    h.session = { access_token: 'vieux', user: { id: 'u1', email: 'a@b.ci' } } // session encore dans localStorage
+    function Out() { return <button onClick={useAccount().logout}>out</button> }
+    const first = render(<AccountProvider><Out /></AccountProvider>)
+    await waitFor(() => screen.getByText('out'))
+    fireEvent.click(screen.getByText('out'))
+    expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeTruthy()
+    expect(h.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    first.unmount()
+    mount() // redémarrage
+    expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeTruthy()
+    expect(await getAccount()).toBeNull()
+  })
+  it('en ligne, session refusée par le serveur : compte effacé, connexion demandée avec « Session expirée »', async () => {
+    h.today = { data: null, error: { status: 401, code: 'PGRST301', message: 'JWT expired' } }
+    mount()
+    expect(await screen.findByText('Session expirée, reconnectez-vous')).toBeTruthy()
+    expect(await getAccount()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeTruthy()
   })
 })

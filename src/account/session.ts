@@ -6,6 +6,7 @@ export const MSG_BAD_LOGIN = 'Email ou mot de passe incorrect'
 export const MSG_LOGIN_OFFLINE = 'Connexion impossible : vérifiez internet puis réessayez'
 export const MSG_LOGIN_FIELDS = 'Entrez votre email et votre mot de passe'
 export const MSG_LOGIN_OTHER = 'Connexion refusée pour le moment — réessayez dans un instant'
+export const MSG_SESSION_EXPIRED = 'Session expirée, reconnectez-vous'
 export const MSG_NO_CYBER = "Aucun cyber n'est associé à ce compte — contactez votre fournisseur"
 
 let client: Promise<SupabaseClient> | null = null
@@ -59,21 +60,27 @@ export async function signIn(email: string, password: string): Promise<string | 
 
 export async function signOut(): Promise<void> {
   try {
-    await (await getSupabase()).auth.signOut()
+    await (await getSupabase()).auth.signOut({ scope: 'local' }) // local : la session est retirée même hors ligne
   } catch {
     // hors ligne : on efface tout de même ce poste
   }
   await clearAccountData()
 }
 
+/** Réponse serveur qui dit « jeton absent/invalide » (et non une panne réseau). */
+function isAuthRefusal(e: { code?: string; status?: number }): boolean {
+  return e.status === 401 || e.status === 403 || e.code === 'PGRST301' || e.code === 'PGRST303' || e.code === '42501'
+}
+
 /**
  * Lit la date serveur (RPC server_today), le cyber et l'abonnement, et les enregistre (db.meta « subscription »).
- * 'offline' = serveur injoignable : l'ancien état est conservé. 'no-cyber' = compte sans cyber.
+ * 'auth' = session refusée par le serveur (à reconnecter). 'offline' = serveur injoignable : l'ancien état est conservé. 'no-cyber' = compte sans cyber.
  */
-export async function refreshSubscription(): Promise<'ok' | 'offline' | 'no-cyber'> {
+export async function refreshSubscription(): Promise<'ok' | 'offline' | 'no-cyber' | 'auth'> {
   try {
     const sb = await getSupabase()
     const { data: today, error: e0 } = await sb.rpc('server_today')
+    if (e0 && isAuthRefusal(e0)) return 'auth'
     if (e0 || typeof today !== 'string') return 'offline'
     const { data: cyber, error } = await sb.from('cybers').select('id, name, daily_ai_limit').limit(1).maybeSingle()
     if (error) return 'offline'
