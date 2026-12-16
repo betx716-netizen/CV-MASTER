@@ -14,13 +14,15 @@ export async function listVersions(clientId: string): Promise<CV[]> {
   return all.sort((a, b) => a.version - b.version)
 }
 
-/** Copie `from` en nouvelle version (nouvel id, version+1, parentId = from.id). L'original n'est pas modifié. */
+/** Copie `from` en nouvelle version (nouvel id, version = plus haute version du client + 1, parentId = from.id). L'original n'est pas modifié. */
 export async function createVersion(from: CV, label: string): Promise<CV> {
   const now = new Date().toISOString()
+  const siblings = await db.cvs.where("clientId").equals(from.clientId).toArray()
+  const version = Math.max(from.version, ...siblings.map((c) => c.version)) + 1
   const next: CV = {
     ...structuredClone(from),
     id: crypto.randomUUID(),
-    version: from.version + 1,
+    version,
     parentId: from.id,
     label,
     createdAt: now,

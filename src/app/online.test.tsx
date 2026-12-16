@@ -2,6 +2,7 @@
 import 'fake-indexeddb/auto'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { saveAccount } from '../account/subscription'
 import { db } from '../store/db'
 
 const flushQueue = vi.fn(async () => {})
@@ -21,6 +22,8 @@ async function load() {
 
 beforeEach(async () => {
   await db.aiJobs.clear()
+  await db.meta.clear()
+  await saveAccount({ userId: 'u', email: 'a@b.c' })
   flushQueue.mockClear()
   online = true
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
@@ -86,5 +89,46 @@ describe('useOnline', () => {
     renderHook(() => useOnline())
     await act(() => vi.advanceTimersByTimeAsync(1000))
     expect(flushQueue).not.toHaveBeenCalled()
+  })
+
+  it('déconnecté au démarrage : pas de vidage, mais réessai au montage suivant (après connexion)', async () => {
+    await job()
+    await db.meta.clear()
+    const useOnline = await load()
+    renderHook(() => useOnline())
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(flushQueue).not.toHaveBeenCalled()
+    cleanup()
+    await saveAccount({ userId: 'u', email: 'a@b.c' })
+    renderHook(() => useOnline())
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(flushQueue).toHaveBeenCalledTimes(1)
+  })
+
+  it('démarré hors ligne : le retour du réseau vide la file', async () => {
+    await job()
+    online = false
+    const useOnline = await load()
+    renderHook(() => useOnline())
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(flushQueue).not.toHaveBeenCalled()
+    act(() => setOnline(true))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(flushQueue).toHaveBeenCalledTimes(1)
+  })
+
+  it("attend la fin de la vérification d'abonnement lancée au même retour du réseau", async () => {
+    const useOnline = await load()
+    const { setPendingCheck } = await import('../account/checkGate') // même instance de module que online.ts
+    online = false
+    renderHook(() => useOnline())
+    let done!: () => void
+    setPendingCheck(new Promise<void>((r) => (done = r)))
+    act(() => setOnline(true))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(flushQueue).not.toHaveBeenCalled()
+    await act(async () => done())
+    await act(() => vi.advanceTimersByTimeAsync(10))
+    expect(flushQueue).toHaveBeenCalledTimes(1)
   })
 })

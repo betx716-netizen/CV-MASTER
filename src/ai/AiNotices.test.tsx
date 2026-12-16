@@ -23,4 +23,14 @@ describe('AiNotices', () => {
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
     expect(await getAiNotices()).toEqual([])
   })
+
+  it("demande perdue : message français et « Ouvrir le CV » ouvre le CV (pas une version)", async () => {
+    const onOpen = vi.fn()
+    render(<AiNotices onOpen={onOpen} />)
+    await addAiNotice({ cvId: 'cv9', versionId: 'failed-j1', label: '', at: 'x', message: "Une demande IA n'a pas pu être traitée — refaites l'import" })
+    await screen.findByText("Une demande IA n'a pas pu être traitée — refaites l'import")
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le CV' }))
+    expect(onOpen).toHaveBeenCalledWith('cv9')
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+  })
 })

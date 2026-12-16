@@ -1,3 +1,4 @@
+import { getAccount } from '../account/subscription'
 import { createVersion, getCV, saveCV } from '../store/cvs'
 import { db } from '../store/db'
 import type { CV } from '../domain/cv'
@@ -24,23 +25,26 @@ function applyRephrase(cv: CV, original: string, text: string): CV {
 }
 
 /** Résultat rephrase/tailor : toujours une NOUVELLE version, l'original reste intact. */
-async function saveAsVersion(job: { kind: 'rephrase' | 'tailor_to_offer'; cvId: string; payload: unknown }, result: unknown): Promise<void> {
+async function saveAsVersion(job: { kind: 'rephrase' | 'tailor_to_offer'; cvId: string; payload: unknown }, result: unknown): Promise<boolean> {
+  const payload = (job.payload ?? {}) as Record<string, unknown>
+  const text = str(((result ?? {}) as Record<string, unknown>).text)
+  const tailored = job.kind === 'tailor_to_offer' ? parseTailorResult(result) : null
+  if (job.kind === 'rephrase' ? !text : !tailored) return false // réponse inutilisable : rien n'est créé, l'original reste intact
   const cv = await getCV(job.cvId)
-  if (!cv) return
-  let changed: CV
-  let label: string
-  if (job.kind === 'rephrase') {
-    const r = (result ?? {}) as Record<string, unknown>
-    changed = applyRephrase(cv, str((job.payload as Record<string, unknown> | null)?.text), str(r.text))
-    label = LABELS.rephrase
-  } else {
-    const tailored = parseTailorResult(result)
-    if (!tailored) return // réponse inutilisable : rien n'est créé, l'original reste intact
-    changed = applyTailor(cv, tailored)
-    label = tailorLabel(str((job.payload as Record<string, unknown> | null)?.title))
-  }
+  if (!cv) return true // CV supprimé entre-temps : rien à faire
+  const changed = tailored ? applyTailor(cv, tailored) : applyRephrase(cv, str(payload.text), text)
+  const label = tailored ? tailorLabel(str(payload.title)) : LABELS.rephrase
   const version = await createVersion(changed, label)
   await addAiNotice({ cvId: cv.id, versionId: version.id, label: version.label, at: new Date().toISOString() })
+  return true
+}
+
+export const MSG_JOB_LOST = "Une demande IA n'a pas pu être traitée — refaites l'import"
+
+/** Échec définitif : la demande sort de la file et l'opérateur en est prévenu. */
+async function markFailed(job: { id: string; cvId: string }): Promise<void> {
+  await db.aiJobs.update(job.id, { status: 'failed' })
+  await addAiNotice({ cvId: job.cvId, versionId: `failed-${job.id}`, label: '', at: new Date().toISOString(), message: MSG_JOB_LOST })
 }
 
 let running: Promise<void> | null = null
@@ -52,23 +56,33 @@ export function flushQueue(): Promise<void> {
 }
 
 async function drain(): Promise<void> {
+  if (!(await getAccount())) return // déconnecté : les demandes attendent la prochaine connexion
   const jobs = await db.aiJobs.where('status').equals('pending').sortBy('createdAt')
   for (const job of jobs) {
     const out = await sendAi(job.kind, job.payload)
-    if (out.kind === 'offline' || out.kind === 'quota') return // on réessaiera plus tard
+    // Réseau, 5xx, session à rafraîchir (401), quota : on s'arrête, tout reste `pending`.
+    if (out.kind === 'offline' || out.kind === 'auth' || out.kind === 'quota') return
     if (out.kind === 'failed' && out.message === MSG_EXPIRED) return // abonnement expiré : la demande reste en file
+    if (out.kind === 'retry') continue // panne IA passagère : reste `pending`, réessayée au prochain vidage
     if (out.kind === 'failed') {
-      await db.aiJobs.update(job.id, { status: 'failed' })
+      await markFailed(job)
       continue
     }
     if (job.kind === 'parse_text' || job.kind === 'parse_image') {
       // Écran ouvert sur ce CV : il fusionne dans son état et sauvegarde lui-même (rien d'écrasé).
+      if (!out.result || typeof out.result !== 'object') {
+        await markFailed(job)
+        continue
+      }
       if (!emitAiResult(job.cvId, out.result as Partial<CV>)) {
         const cv = await getCV(job.cvId)
         if (cv) await saveCV({ ...mergeParsed(cv, out.result as Partial<CV>), updatedAt: new Date().toISOString() })
       }
     } else {
-      await saveAsVersion({ kind: job.kind, cvId: job.cvId, payload: job.payload }, out.result)
+      if (!(await saveAsVersion({ kind: job.kind, cvId: job.cvId, payload: job.payload }, out.result))) {
+        await markFailed(job)
+        continue
+      }
     }
     await db.aiJobs.update(job.id, { status: 'done', result: out.result })
   }

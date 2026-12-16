@@ -1,5 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { flushQueue } from '../ai/queue'
+import { awaitPendingCheck } from '../account/checkGate'
+import { getAccount } from '../account/subscription'
 import { db } from '../store/db'
 
 const FLUSH_DELAY_MS = 500
@@ -19,7 +21,8 @@ let timer: ReturnType<typeof setTimeout> | undefined
 function scheduleFlush(): void {
   clearTimeout(timer)
   timer = setTimeout(() => {
-    if (navigator.onLine) void flushQueue()
+    // Après la vérification d'abonnement/session lancée au même retour du réseau (jeton rafraîchi).
+    if (navigator.onLine) void awaitPendingCheck().then(() => (navigator.onLine ? flushQueue() : undefined))
   }, FLUSH_DELAY_MS)
 }
 
@@ -27,8 +30,10 @@ let startChecked = false
 /** Au démarrage de l'appli : s'il y a du réseau et des demandes IA en attente (laissées par une session précédente), on les envoie. */
 async function flushPendingAtStart(): Promise<void> {
   if (startChecked) return
+  // Hors ligne ou déconnecté : on ne marque pas « fait », le prochain montage (après connexion) ou le retour du réseau réessaie.
+  if (!navigator.onLine || !(await getAccount())) return
   startChecked = true
-  if (navigator.onLine && (await db.aiJobs.where('status').equals('pending').count()) > 0) scheduleFlush()
+  if ((await db.aiJobs.where('status').equals('pending').count()) > 0) scheduleFlush()
 }
 
 /** État du réseau. Au retour du réseau (et au démarrage s'il reste des demandes en attente), la file IA est vidée. */

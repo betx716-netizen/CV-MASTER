@@ -117,6 +117,20 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
     }
   }, [])
 
+  // Fermeture d'onglet / PWA rechargée : on écrit tout de suite ce qui attend (le démontage React n'est pas garanti).
+  useEffect(() => {
+    const save = () => {
+      const pending = unsaved.current
+      if (pending) saveCV(pending).catch((e: unknown) => console.error("Échec de l'enregistrement du CV", e))
+    }
+    window.addEventListener('beforeunload', save)
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('beforeunload', save)
+      window.removeEventListener('pagehide', save)
+    }
+  }, [])
+
   const update = useCallback((fn: (c: CV) => CV) => {
     const base = latest.current
     if (!base) return

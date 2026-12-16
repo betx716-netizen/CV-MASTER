@@ -3,6 +3,7 @@ import { graceDaysLeft, graceStatus, type SubscriptionStatus } from './grace'
 import { getSession, MSG_NO_CYBER, MSG_SESSION_EXPIRED, refreshSubscription, signOut } from './session'
 import { getAccount, getSubscription, onSubscriptionChange, saveAccount, type SubscriptionMeta } from './subscription'
 import { db } from '../store/db'
+import { setPendingCheck } from './checkGate'
 import { LoginPage } from './LoginPage'
 import { fetchIsAdmin } from '../admin/adminApi'
 
@@ -81,7 +82,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     })()
     const offSub = onSubscriptionChange(() => void getSubscription().then((s) => alive && setSub(s)))
     const tick = setInterval(() => setNow(new Date()), 60_000)
-    const onOnline = () => void check()
+    const onOnline = () => setPendingCheck(check())
     window.addEventListener('online', onOnline)
     return () => {
       alive = false

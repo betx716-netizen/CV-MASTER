@@ -48,4 +48,13 @@ describe("cvs", () => {
     const list = await listVersions("c1")
     expect(list.map((c) => c.id)).toEqual([a.id, b.id])
   })
+
+  it("deux adaptations depuis la même version : v2 puis v3 (plus haute version du client + 1)", async () => {
+    const orig = emptyCV("c1")
+    await saveCV(orig)
+    const a = await createVersion(orig, "Pour Orange CI")
+    const b = await createVersion(orig, "Pour MTN")
+    expect([a.version, b.version]).toEqual([2, 3])
+    expect(b.parentId).toBe(orig.id)
+  })
 })

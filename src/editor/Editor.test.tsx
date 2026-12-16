@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyCV } from '../domain/cv'
 import { db } from '../store/db'
 import { getCV, saveCV } from '../store/cvs'
+import { saveAccount } from '../account/subscription'
 import { Editor, HIGHLIGHT_MS } from './Editor'
 import * as pdf from '../export/exportPdf'
 import * as cvs from '../store/cvs'
@@ -115,6 +116,16 @@ describe('Editor', () => {
     await waitFor(async () => expect((await getCV(cv.id))?.identity.firstName).toBe('Awa'))
   })
 
+  it('pagehide / beforeunload : écrit tout de suite la saisie en attente, sans attendre 500 ms', async () => {
+    const cv = await openEditor()
+    fireEvent.change(screen.getByLabelText('Prénom'), { target: { value: 'Awa' } })
+    window.dispatchEvent(new Event('pagehide'))
+    await waitFor(async () => expect((await getCV(cv.id))?.identity.firstName).toBe('Awa'))
+    fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Koné' } })
+    window.dispatchEvent(new Event('beforeunload'))
+    await waitFor(async () => expect((await getCV(cv.id))?.identity.lastName).toBe('Koné'))
+  })
+
   it("réduit l'aperçu A4 à la largeur du panneau, jamais au-delà de 100 %", async () => {
     let cb: ResizeObserverCallback = () => {}
     vi.stubGlobal('ResizeObserver', class { constructor(c: ResizeObserverCallback) { cb = c } observe() {} disconnect() {} })
@@ -145,6 +156,7 @@ describe('Editor — extraction IA terminée en arrière-plan', () => {
     const { runAi } = await import('../ai/client')
     const { flushQueue } = await import('../ai/queue')
     await db.aiJobs.clear()
+    await saveAccount({ userId: 'u', email: 'a@b.c' })
     const cv = await openEditor()
     fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Kouassi' } })
     const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)

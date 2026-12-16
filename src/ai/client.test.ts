@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyCV } from '../domain/cv'
 import { getCV, saveCV } from '../store/cvs'
 import { db } from '../store/db'
+import { getAiNotices } from './notices'
 import { getAiUsage, runAi, setAccessTokenProvider } from './client'
+import { saveAccount } from '../account/subscription'
 import { flushQueue } from './queue'
 
 const reply = (body: unknown, status = 200) =>
@@ -17,6 +19,7 @@ beforeEach(async () => {
   online = true
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
   setAccessTokenProvider(async () => 'tok')
+  await saveAccount({ userId: 'u', email: 'a@b.c' })
 })
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -101,8 +104,72 @@ describe('flushQueue', () => {
     await flushQueue()
     expect((await db.aiJobs.toArray())[0].status).toBe('pending')
     expect(await db.aiJobs.count()).toBe(1) // pas de doublon recréé
-    vi.stubGlobal('fetch', reply({ ok: false, reason: 'ai_error', ...usage }))
+    vi.stubGlobal('fetch', reply({ ok: false, reason: 'invalid', ...usage }))
     await flushQueue()
     expect((await db.aiJobs.toArray())[0].status).toBe('failed')
+  })
+})
+
+describe('flushQueue — rien n’est perdu en silence', () => {
+  const pendingJob = async (cvId = 'cv1') => {
+    online = false
+    await runAi('rephrase', { text: 'a' }, cvId)
+    online = true
+  }
+  const status = async () => (await db.aiJobs.toArray()).map((j) => j.status)
+
+  it('401, 403, 500, 503, réseau coupé, expired, ai_error : la demande reste pending, sans avis', async () => {
+    await pendingJob()
+    const cases = [
+      reply({ error: 'jwt' }, 401),
+      reply({}, 403),
+      reply('oops', 500),
+      reply({ ok: false }, 503),
+      vi.fn(async () => { throw new TypeError('x') }),
+      reply({ ok: false, reason: 'expired', ...usage }),
+      reply({ ok: false, reason: 'ai_error', ...usage }),
+    ]
+    for (const f of cases) {
+      vi.stubGlobal('fetch', f)
+      await flushQueue()
+      expect(await status()).toEqual(['pending'])
+    }
+    expect(await getAiNotices()).toEqual([])
+  })
+
+  it('après un 401 le vidage s’arrête : les autres demandes ne partent pas', async () => {
+    await pendingJob('cv1')
+    await pendingJob('cv2')
+    const f = reply({}, 401)
+    vi.stubGlobal('fetch', f)
+    await flushQueue()
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(await status()).toEqual(['pending', 'pending'])
+  })
+
+  it('invalid ou succès illisible : failed + avis français avec le CV, bandeau « Ouvrir le CV »', async () => {
+    await pendingJob('cv1')
+    await pendingJob('cv2')
+    await pendingJob('cv3')
+    const f = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, reason: 'invalid', ...usage })))
+      .mockResolvedValueOnce(new Response('{"ok": tru'))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, result: { text: '' }, ...usage })))
+    vi.stubGlobal('fetch', f)
+    await flushQueue()
+    expect(await status()).toEqual(['failed', 'failed', 'failed'])
+    const notices = await getAiNotices()
+    expect(notices.map((n) => n.cvId)).toEqual(['cv1', 'cv2', 'cv3'])
+    expect(notices[0].message).toBe("Une demande IA n'a pas pu être traitée — refaites l'import")
+  })
+
+  it('déconnecté : aucun envoi, la demande attend', async () => {
+    await pendingJob()
+    await db.meta.delete('account')
+    const f = reply({ ok: true, result: { text: 'x' }, ...usage })
+    vi.stubGlobal('fetch', f)
+    await flushQueue()
+    expect(f).not.toHaveBeenCalled()
+    expect(await status()).toEqual(['pending'])
   })
 })

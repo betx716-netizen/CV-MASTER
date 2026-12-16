@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyCV } from '../domain/cv'
 import { getCV, listVersions, saveCV } from '../store/cvs'
 import { db } from '../store/db'
+import { saveAccount } from '../account/subscription'
 import { runAi } from './client'
 import { onAiResult } from './events'
 import { getAiNotices } from './notices'
@@ -17,6 +18,7 @@ beforeEach(async () => {
   await Promise.all([db.cvs.clear(), db.aiJobs.clear(), db.meta.clear()])
   online = true
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+  await saveAccount({ userId: 'u', email: 'a@b.c' })
 })
 afterEach(() => {
   vi.unstubAllGlobals()

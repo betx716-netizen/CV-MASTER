@@ -1,7 +1,7 @@
 import { db } from '../store/db'
 import { emitAiNotice } from './events'
 
-export type AiNotice = { cvId: string; versionId: string; label: string; at: string }
+export type AiNotice = { cvId: string; versionId: string; label: string; at: string; /** Présent : demande IA perdue (échec définitif), message à afficher. */ message?: string }
 
 export async function getAiNotices(): Promise<AiNotice[]> {
   return ((await db.meta.get('aiNotices'))?.value as AiNotice[] | undefined) ?? []
