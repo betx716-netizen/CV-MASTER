@@ -22,10 +22,10 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   error: "Échec de l'enregistrement, nouvel essai…",
 }
 
-type Props = { cvId: string; onBack?: () => void }
+type Props = { cvId: string; onBack?: () => void; onGuided?: () => void }
 
 /** Formulaire à gauche, aperçu A4 en direct à droite, sauvegarde automatique. */
-export function Editor({ cvId, onBack }: Props) {
+export function Editor({ cvId, onBack, onGuided }: Props) {
   const [cv, setCv] = useState<CV | null>(null)
   const [missing, setMissing] = useState(false)
   const [status, setStatus] = useState<SaveStatus>('saved')
@@ -184,6 +184,12 @@ export function Editor({ cvId, onBack }: Props) {
           {STATUS_TEXT[status]}
         </span>
         <div className="ml-auto flex gap-2">
+          {onGuided && (
+            <button type="button" onClick={onGuided}
+              className={`rounded-md border px-3 py-1.5 text-sm ${isEmpty(cv) ? 'border-blue-700 bg-blue-50 font-medium text-blue-800' : 'border-slate-300 bg-white text-slate-800'} hover:bg-blue-100`}>
+              Entretien guidé
+            </button>
+          )}
           <button type="button" onClick={() => window.print()} title="Ctrl+P"
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
             Imprimer
@@ -217,6 +223,13 @@ export function Editor({ cvId, onBack }: Props) {
       </div>
     </div>
   )
+}
+
+/** CV encore vierge : rien de saisi nulle part. */
+function isEmpty(cv: CV): boolean {
+  const { firstName, lastName, title, phone, city } = cv.identity
+  return ![firstName, lastName, title, phone, city, cv.profile].some(Boolean) && !cv.experiences.length && !cv.education.length
+    && !cv.skills.length && !cv.languages.length && !cv.interests.length
 }
 
 /** Largeur d'une page A4 en px CSS (210 mm). */

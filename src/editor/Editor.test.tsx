@@ -126,3 +126,14 @@ describe('Editor', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('Editor : entretien guidé', () => {
+  it('le bouton « Entretien guidé » appelle onGuided', async () => {
+    const cv = emptyCV('c1')
+    await saveCV(cv)
+    const onGuided = vi.fn()
+    render(<Editor cvId={cv.id} onGuided={onGuided} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Entretien guidé' }))
+    expect(onGuided).toHaveBeenCalled()
+  })
+})
