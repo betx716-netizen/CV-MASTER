@@ -73,9 +73,3 @@ async function drain(): Promise<void> {
     await db.aiJobs.update(job.id, { status: 'done', result: out.result })
   }
 }
-
-/** Vide la file à chaque retour du réseau (et une fois au démarrage). */
-export function startQueueAutoFlush(): void {
-  window.addEventListener('online', () => void flushQueue())
-  if (navigator.onLine) void flushQueue()
-}

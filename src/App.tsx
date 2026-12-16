@@ -7,6 +7,7 @@ import { runAi } from './ai/client'
 import { AiNotices } from './ai/AiNotices'
 import { ImportPanel } from './import/ImportPanel'
 import { AdminPage } from './admin/AdminPage'
+import { useOnline } from './app/online'
 
 /** « Rendre pro » de l'entretien : appelle l'IA et traduit l'issue pour l'écran. */
 async function rephraseForInterview(text: string, cvId: string): Promise<RephraseReply> {
@@ -32,6 +33,7 @@ export default function App() {
 
 function Screens() {
   const { aiEnabled, aiOffReason } = useAccount()
+  useOnline() // vide la file IA au démarrage et à chaque retour du réseau
   const [admin, setAdmin] = useState(() => window.location.hash === '#/admin')
   useEffect(() => {
     const onHash = () => setAdmin(window.location.hash === '#/admin')

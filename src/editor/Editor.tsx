@@ -192,12 +192,12 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
       handleShortcut(e, {
         addItem: () => addItem(current.current),
         print: () => window.print(),
-        exportPdf: () => exportPdf(),
+        exportPdf: () => cv && exportPdf(cv),
         goToSection,
       })
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [addItem, goToSection])
+  }, [addItem, goToSection, cv])
 
   /** Enregistre la saisie en cours avant que l'IA relise le CV en base. */
   const openTailor = useCallback(async () => {
@@ -271,7 +271,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
             className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-slate-50">
             Imprimer
           </button>
-          <button type="button" onClick={() => exportPdf()} title="Ctrl+S"
+          <button type="button" onClick={() => exportPdf(cv)} title="Ctrl+S"
             className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-800">
             PDF
           </button>
