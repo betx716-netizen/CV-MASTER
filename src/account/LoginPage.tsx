@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { signIn } from './session'
 
 /** Connexion du compte du cyber (email + mot de passe). La session reste en place sur ce poste. */
-export function LoginPage() {
+export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -11,8 +11,10 @@ export function LoginPage() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
-    setError(await signIn(email, password))
+    const err = await signIn(email, password)
+    setError(err)
     setBusy(false)
+    if (!err) onLoggedIn()
   }
 
   const input = 'w-full rounded-md border border-slate-300 px-3 py-2 text-base'

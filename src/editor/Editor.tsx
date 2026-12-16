@@ -42,10 +42,8 @@ type Props = {
 }
 
 /** Formulaire à gauche, aperçu A4 en direct à droite, sauvegarde automatique. */
-const MSG_AI_OFF = 'Abonnement expiré : IA indisponible'
-
 export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }: Props) {
-  const { aiEnabled } = useAccount()
+  const { aiEnabled, aiOffReason } = useAccount()
   const [cv, setCv] = useState<CV | null>(null)
   const [missing, setMissing] = useState(false)
   const [status, setStatus] = useState<SaveStatus>('saved')
@@ -258,13 +256,13 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
             </button>
           )}
           {onImport && (
-            <button type="button" onClick={onImport} disabled={!aiEnabled} title={aiEnabled ? undefined : MSG_AI_OFF}
+            <button type="button" onClick={onImport} disabled={!aiEnabled} title={aiOffReason ?? undefined}
               className="disabled:cursor-not-allowed disabled:opacity-50 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
               Importer
             </button>
           )}
           {onOpenCv && (
-            <button type="button" onClick={() => void openTailor()} disabled={!aiEnabled} title={aiEnabled ? undefined : MSG_AI_OFF}
+            <button type="button" onClick={() => void openTailor()} disabled={!aiEnabled} title={aiOffReason ?? undefined}
               className="disabled:cursor-not-allowed disabled:opacity-50 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 hover:bg-blue-100">
               Adapter à une offre
             </button>

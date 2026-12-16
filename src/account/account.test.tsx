@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../store/db'
 import { AccountProvider, useAccount } from './AccountContext'
 import { UsageBadge } from './UsageBadge'
-import { getSubscription, noteServerDate } from './subscription'
+import { advanceServerDate, getAccount, getSubscription } from './subscription'
+import { MSG_NO_CYBER } from './session'
 
 const h = vi.hoisted(() => ({
   session: null as unknown,
@@ -13,31 +14,26 @@ const h = vi.hoisted(() => ({
   signOut: vi.fn(async () => ({ error: null })),
   cyber: { data: { id: 'c1', name: 'Cyber Test', daily_ai_limit: 30 }, error: null } as { data: unknown; error: unknown },
   sub: { data: { paid_until: '2026-12-31' }, error: null } as { data: unknown; error: unknown },
-  dateHeader: 'Wed, 16 Dec 2026 10:00:00 GMT',
+  today: { data: '2026-12-16', error: null } as { data: unknown; error: unknown },
 }))
 
 vi.mock('@supabase/supabase-js', () => ({
-  createClient: (_u: string, _k: string, opts: { global: { fetch: typeof fetch } }) => {
+  createClient: () => {
     const query = (table: string) => {
       const q: Record<string, unknown> = {}
       q.select = () => q
       q.limit = () => q
       q.eq = () => q
-      q.maybeSingle = async () => {
-        // simule la réponse HTTP : l'en-tête Date passe par le fetch injecté
-        vi.stubGlobal('fetch', async () => new Response('{}', { headers: { Date: h.dateHeader } }))
-        await opts.global.fetch('https://x.test')
-        return table === 'cybers' ? h.cyber : h.sub
-      }
+      q.maybeSingle = async () => (table === 'cybers' ? h.cyber : h.sub)
       return q
     }
     return {
       from: query,
+      rpc: async () => h.today,
       auth: {
         getSession: async () => ({ data: { session: h.session } }),
         signInWithPassword: h.signIn,
         signOut: h.signOut,
-        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
       },
     }
   },
@@ -52,10 +48,13 @@ const mount = () => render(<AccountProvider><Probe /><UsageBadge /></AccountProv
 let online = true
 beforeEach(async () => {
   await db.meta.clear()
-  h.session = { access_token: 't' }
+  h.session = { access_token: 't', user: { id: 'u1', email: 'a@b.ci' } }
+  await db.meta.put({ key: 'account', value: { userId: 'u1', email: 'a@b.ci' } })
   h.cyber = { data: { id: 'c1', name: 'Cyber Test', daily_ai_limit: 30 }, error: null }
   h.sub = { data: { paid_until: '2026-12-31' }, error: null }
-  h.dateHeader = 'Wed, 16 Dec 2026 10:00:00 GMT'
+  h.today = { data: '2026-12-16', error: null }
+  h.signIn.mockReset()
+  h.signOut.mockClear()
   online = true
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-16T10:00:00Z') })
@@ -63,13 +62,13 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
-  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
 describe('connexion', () => {
   it('sans session : page de connexion, erreur française si identifiants refusés', async () => {
     h.session = null
+    await db.meta.clear()
     h.signIn.mockResolvedValue({ error: { message: 'Invalid login credentials' } })
     mount()
     fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'a@b.ci' } })
@@ -79,6 +78,7 @@ describe('connexion', () => {
   })
   it('champs vides : message sans appel réseau', async () => {
     h.session = null
+    await db.meta.clear()
     h.signIn.mockClear()
     mount()
     fireEvent.click(await screen.findByRole('button', { name: 'Se connecter' }))
@@ -124,9 +124,9 @@ describe('abonnement', () => {
   })
   it('la date serveur ne recule jamais', async () => {
     await db.meta.put({ key: 'subscription', value: { paidUntil: '2026-12-31', lastServerDate: '2026-12-16', cyberName: 'C', dailyLimit: 30 } })
-    await noteServerDate('2026-12-10')
+    await advanceServerDate('2026-12-10')
     expect((await getSubscription())?.lastServerDate).toBe('2026-12-16')
-    await noteServerDate('2026-12-17')
+    await advanceServerDate('2026-12-17')
     expect((await getSubscription())?.lastServerDate).toBe('2026-12-17')
   })
 })
@@ -137,7 +137,60 @@ describe('UsageBadge', () => {
     await db.meta.put({ key: 'aiUsage', value: { used: 12, limit: 30, serverDate: '2026-12-16' } })
     mount()
     await waitFor(() => expect(screen.getByTestId('usage-badge').textContent).toBe("12/30 aujourd'hui"))
-    await noteServerDate('2026-12-17')
+    await advanceServerDate('2026-12-17')
     await waitFor(() => expect(screen.getByTestId('usage-badge').textContent).toBe('IA : —/30'))
+  })
+})
+
+describe('session hors ligne et états de repli', () => {
+  it('hors ligne, jeton expiré (getSession → null) mais compte enregistré : appli ouverte, pas la page de connexion', async () => {
+    online = false
+    h.session = null
+    await db.meta.put({ key: 'subscription', value: { paidUntil: '2026-12-14', lastServerDate: '2026-12-15', cyberName: 'C', dailyLimit: 30 } })
+    mount()
+    expect(await screen.findByText('ia:on grace')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Se connecter' })).toBeNull()
+  })
+  it('compte sans cyber au démarrage : message, IA coupée', async () => {
+    h.cyber = { data: null, error: null }
+    mount()
+    expect(await screen.findByText(MSG_NO_CYBER)).toBeTruthy()
+    expect(screen.getByText('ia:off unknown')).toBeTruthy()
+  })
+  it('compte sans cyber à la connexion : message sur la page de connexion, déconnecté', async () => {
+    await db.meta.clear()
+    h.session = null
+    h.cyber = { data: null, error: null }
+    h.signIn.mockResolvedValue({ data: { user: { id: 'u1', email: 'a@b.ci' } }, error: null })
+    mount()
+    fireEvent.change(await screen.findByLabelText('Email'), { target: { value: 'a@b.ci' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+    expect(await screen.findByText(MSG_NO_CYBER)).toBeTruthy()
+    expect(h.signOut).toHaveBeenCalled()
+    expect(await getAccount()).toBeNull()
+  })
+  it("jamais vérifié (hors ligne, pas d'abonnement) : IA coupée, bannière, mais appli utilisable", async () => {
+    online = false
+    mount()
+    expect(await screen.findByText("Connexion requise pour vérifier l'abonnement")).toBeTruthy()
+    expect(screen.getByText('ia:off unknown')).toBeTruthy()
+  })
+  it('déconnexion : compte, abonnement et compteur IA effacés', async () => {
+    await db.meta.put({ key: 'aiUsage', value: { used: 5, limit: 30, serverDate: '2026-12-16' } })
+    function Out() { return <button onClick={useAccount().logout}>out</button> }
+    render(<AccountProvider><Out /></AccountProvider>)
+    await waitFor(async () => expect(await getSubscription()).not.toBeNull())
+    fireEvent.click(screen.getByText('out'))
+    expect(await screen.findByRole('button', { name: 'Se connecter' })).toBeTruthy()
+    expect(await getAccount()).toBeNull()
+    expect(await getSubscription()).toBeNull()
+    expect(await db.meta.get('aiUsage')).toBeUndefined()
+  })
+  it('une vérification en retard ne fait pas reculer lastServerDate', async () => {
+    await db.meta.put({ key: 'subscription', value: { paidUntil: '2026-12-31', lastServerDate: '2026-12-18', cyberName: 'C', dailyLimit: 30 } })
+    mount()
+    await waitFor(async () => expect((await getSubscription())?.cyberName).toBe('Cyber Test'))
+    expect((await getSubscription())?.lastServerDate).toBe('2026-12-18')
   })
 })

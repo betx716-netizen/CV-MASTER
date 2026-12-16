@@ -1,40 +1,46 @@
 import { db } from '../store/db'
 
 export type SubscriptionMeta = { paidUntil: string; lastServerDate: string; cyberName: string; dailyLimit: number }
+/** Compte connecté sur ce poste (présence = « connecté », même hors ligne et jeton expiré). */
+export type AccountMeta = { userId: string; email: string }
 
 export async function getSubscription(): Promise<SubscriptionMeta | null> {
   return ((await db.meta.get('subscription'))?.value as SubscriptionMeta | undefined) ?? null
 }
+export async function getAccount(): Promise<AccountMeta | null> {
+  return ((await db.meta.get('account'))?.value as AccountMeta | undefined) ?? null
+}
+export const saveAccount = async (a: AccountMeta): Promise<void> => void (await db.meta.put({ key: 'account', value: a }))
 
-export async function saveSubscription(s: SubscriptionMeta): Promise<void> {
-  await db.meta.put({ key: 'subscription', value: s })
+/** Déconnexion : compte, abonnement et compteur IA du poste sont effacés. */
+export async function clearAccountData(): Promise<void> {
+  await db.meta.bulkDelete(['account', 'subscription', 'aiUsage'])
   emit()
 }
 
-export async function clearSubscription(): Promise<void> {
-  await db.meta.delete('subscription')
+const validDay = (d: string | null | undefined): d is string => !!d && !Number.isNaN(Date.parse(d.slice(0, 10)))
+
+/** Vérification serveur réussie : enregistre l'abonnement. lastServerDate ne recule jamais (transaction unique). */
+export async function storeVerifiedSubscription(meta: SubscriptionMeta): Promise<void> {
+  await db.transaction('rw', db.meta, async () => {
+    const prev = (await db.meta.get('subscription'))?.value as SubscriptionMeta | undefined
+    const last = prev && prev.lastServerDate > meta.lastServerDate ? prev.lastServerDate : meta.lastServerDate
+    await db.meta.put({ key: 'subscription', value: { ...meta, lastServerDate: last } })
+  })
   emit()
 }
 
-/** Date serveur la plus récente vue avant que l'abonnement soit lu (ex. pendant la connexion). */
-let pendingServerDate = ''
-
-/** Enregistre une date serveur (AAAA-MM-JJ) ; ne recule jamais. */
-export async function noteServerDate(date: string | null | undefined): Promise<void> {
-  const d = date?.slice(0, 10)
-  if (!d || Number.isNaN(Date.parse(d))) return
-  if (d > pendingServerDate) pendingServerDate = d
-  const sub = await getSubscription()
-  if (sub && d > sub.lastServerDate) await saveSubscription({ ...sub, lastServerDate: d })
-}
-
-export const latestServerDate = (): string => pendingServerDate
-
-/** Date serveur d'une réponse HTTP (en-tête Date) au format AAAA-MM-JJ. */
-export function serverDateFromHeader(header: string | null): string | null {
-  if (!header) return null
-  const t = Date.parse(header)
-  return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10)
+/** Date serveur reçue d'une réponse /ai : fait avancer lastServerDate (jamais en arrière), sans toucher au reste. */
+export async function advanceServerDate(date: string | null | undefined): Promise<void> {
+  if (!validDay(date)) return
+  const d = date.slice(0, 10)
+  const moved = await db.transaction('rw', db.meta, async () => {
+    const prev = (await db.meta.get('subscription'))?.value as SubscriptionMeta | undefined
+    if (!prev || d <= prev.lastServerDate) return false
+    await db.meta.put({ key: 'subscription', value: { ...prev, lastServerDate: d } })
+    return true
+  })
+  if (moved) emit()
 }
 
 const listeners = new Set<() => void>()

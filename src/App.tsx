@@ -30,7 +30,7 @@ export default function App() {
 }
 
 function Screens() {
-  const { aiEnabled } = useAccount()
+  const { aiEnabled, aiOffReason } = useAccount()
   const [cvId, setCvId] = useState<string | null>(null)
   const [guided, setGuided] = useState(false)
   const [importing, setImporting] = useState(false)
@@ -65,6 +65,7 @@ function Screens() {
         key={cvId}
         cvId={cvId}
         onRephrase={aiEnabled ? (text) => rephraseForInterview(text, cvId) : undefined}
+        disabledReason={aiOffReason}
         onDone={() => {
           setGuided(false)
           setRound((n) => n + 1)

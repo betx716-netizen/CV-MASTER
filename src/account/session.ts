@@ -1,48 +1,57 @@
-import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { setAccessTokenProvider } from '../ai/client'
-import { clearSubscription, getSubscription, latestServerDate, noteServerDate, saveSubscription, serverDateFromHeader, type SubscriptionMeta } from './subscription'
+import { clearAccountData, saveAccount, storeVerifiedSubscription } from './subscription'
 
 export const MSG_BAD_LOGIN = 'Email ou mot de passe incorrect'
 export const MSG_LOGIN_OFFLINE = 'Connexion impossible : vérifiez internet puis réessayez'
 export const MSG_LOGIN_FIELDS = 'Entrez votre email et votre mot de passe'
+export const MSG_LOGIN_OTHER = 'Connexion refusée pour le moment — réessayez dans un instant'
 export const MSG_NO_CYBER = "Aucun cyber n'est associé à ce compte — contactez votre fournisseur"
 
-let client: SupabaseClient | null = null
+let client: Promise<SupabaseClient> | null = null
 
-/** Client unique ; la session est conservée par supabase-js (localStorage) pour rester connecté hors ligne. */
-export function getSupabase(): SupabaseClient {
-  if (!client) {
-    client = createClient(import.meta.env.VITE_SUPABASE_URL ?? '', import.meta.env.VITE_SUPABASE_ANON_KEY ?? '', {
+/** Client unique, chargé à la demande (hors du bundle initial) ; la session reste dans localStorage. */
+export function getSupabase(): Promise<SupabaseClient> {
+  client ??= import('@supabase/supabase-js').then(({ createClient }) => {
+    const sb = createClient(import.meta.env.VITE_SUPABASE_URL ?? '', import.meta.env.VITE_SUPABASE_ANON_KEY ?? '', {
       auth: { persistSession: true, autoRefreshToken: true },
-      global: {
-        // Chaque réponse Supabase donne la date serveur (en-tête Date).
-        fetch: async (input, init) => {
-          const res = await fetch(input, init)
-          await noteServerDate(serverDateFromHeader(res.headers.get('Date')))
-          return res
-        },
-      },
     })
-    setAccessTokenProvider(async () => (await getSession())?.access_token ?? null)
-  }
+    return sb
+  })
   return client
 }
 
+/** Jeton pour /ai : null hors ligne ou session absente. */
+setAccessTokenProvider(async () => (await getSession())?.access_token ?? null)
+
 export async function getSession(): Promise<Session | null> {
   try {
-    return (await getSupabase().auth.getSession()).data.session
+    return (await (await getSupabase()).auth.getSession()).data.session
   } catch {
     return null
   }
 }
 
-/** Connexion email + mot de passe. Renvoie un message d'erreur en français, ou null si OK. */
+/**
+ * Connexion email + mot de passe, puis première vérification de l'abonnement.
+ * Renvoie un message d'erreur en français, ou null si tout est bon.
+ */
 export async function signIn(email: string, password: string): Promise<string | null> {
   if (!email.trim() || !password) return MSG_LOGIN_FIELDS
   try {
-    const { error } = await getSupabase().auth.signInWithPassword({ email: email.trim(), password })
-    if (!error) return null
-    return /fetch|network|offline/i.test(error.message) ? MSG_LOGIN_OFFLINE : MSG_BAD_LOGIN
+    const sb = await getSupabase()
+    const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password })
+    if (error) {
+      if (/fetch|network|offline/i.test(error.message)) return MSG_LOGIN_OFFLINE
+      if (/invalid|credentials/i.test(error.message) || error.status === 400) return MSG_BAD_LOGIN
+      return MSG_LOGIN_OTHER
+    }
+    await saveAccount({ userId: data?.user?.id ?? '', email: data?.user?.email ?? email.trim() })
+    if ((await refreshSubscription()) === 'no-cyber') {
+      await signOut()
+      return MSG_NO_CYBER
+    }
+    return null
   } catch {
     return MSG_LOGIN_OFFLINE
   }
@@ -50,36 +59,36 @@ export async function signIn(email: string, password: string): Promise<string | 
 
 export async function signOut(): Promise<void> {
   try {
-    await getSupabase().auth.signOut()
+    await (await getSupabase()).auth.signOut()
   } catch {
-    // hors ligne : la session locale est tout de même effacée ci-dessous
+    // hors ligne : on efface tout de même ce poste
   }
-  await clearSubscription()
+  await clearAccountData()
 }
 
 /**
- * Lit le cyber et l'abonnement du compte et les enregistre (db.meta « subscription »).
- * Renvoie 'ok', 'offline' (réseau/serveur injoignable : on garde l'ancien état) ou 'no-cyber'.
+ * Lit la date serveur (RPC server_today), le cyber et l'abonnement, et les enregistre (db.meta « subscription »).
+ * 'offline' = serveur injoignable : l'ancien état est conservé. 'no-cyber' = compte sans cyber.
  */
 export async function refreshSubscription(): Promise<'ok' | 'offline' | 'no-cyber'> {
-  const sb = getSupabase()
   try {
+    const sb = await getSupabase()
+    const { data: today, error: e0 } = await sb.rpc('server_today')
+    if (e0 || typeof today !== 'string') return 'offline'
     const { data: cyber, error } = await sb.from('cybers').select('id, name, daily_ai_limit').limit(1).maybeSingle()
     if (error) return 'offline'
     if (!cyber) return 'no-cyber'
     const { data: sub, error: e2 } = await sb.from('subscriptions').select('paid_until').eq('cyber_id', cyber.id).maybeSingle()
     if (e2) return 'offline'
-    const previous = (await getSubscription())?.lastServerDate ?? ''
-    const meta: SubscriptionMeta = {
+    await storeVerifiedSubscription({
       paidUntil: sub?.paid_until ?? '1970-01-01',
-      lastServerDate: latestServerDate() > previous ? latestServerDate() : previous, // jamais en arrière
+      lastServerDate: today.slice(0, 10),
       cyberName: cyber.name,
       dailyLimit: cyber.daily_ai_limit,
-    }
-    if (!latestServerDate()) return 'offline' // pas de date serveur : vérification non prouvée
-    await saveSubscription(meta)
+    })
     return 'ok'
   } catch {
     return 'offline'
   }
 }
+

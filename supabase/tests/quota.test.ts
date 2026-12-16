@@ -132,3 +132,15 @@ describe('RLS', () => {
     await expect(asUser(OWNER2, 'update ai_usage set count = 0')).rejects.toThrow(/permission denied/)
   })
 })
+
+describe('server_today', () => {
+  it("renvoie la date UTC du serveur à un utilisateur connecté, pas à anon", async () => {
+    const migration2 = readFileSync(new URL('../migrations/0002_server_today.sql', import.meta.url), 'utf8')
+    await db.exec(migration2)
+    const r = await asUser<{ server_today: string | Date }>(OWNER, 'select server_today()')
+    expect(new Date(r.rows[0].server_today as string).toISOString().slice(0, 10)).toBe(new Date().toISOString().slice(0, 10))
+    await db.exec('set role anon')
+    await expect(db.query('select server_today()')).rejects.toThrow()
+    await db.exec('reset role')
+  })
+})

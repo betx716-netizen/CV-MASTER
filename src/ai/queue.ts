@@ -1,7 +1,7 @@
 import { createVersion, getCV, saveCV } from '../store/cvs'
 import { db } from '../store/db'
 import type { CV } from '../domain/cv'
-import { sendAi } from './client'
+import { MSG_EXPIRED, sendAi } from './client'
 import { mergeParsed } from './merge'
 import { emitAiResult } from './events'
 import { addAiNotice } from './notices'
@@ -56,6 +56,7 @@ async function drain(): Promise<void> {
   for (const job of jobs) {
     const out = await sendAi(job.kind, job.payload)
     if (out.kind === 'offline' || out.kind === 'quota') return // on réessaiera plus tard
+    if (out.kind === 'failed' && out.message === MSG_EXPIRED) return // abonnement expiré : la demande reste en file
     if (out.kind === 'failed') {
       await db.aiJobs.update(job.id, { status: 'failed' })
       continue

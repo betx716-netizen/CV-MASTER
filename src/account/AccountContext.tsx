@@ -1,21 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { graceDaysLeft, graceStatus, type SubscriptionStatus } from './grace'
-import { getSession, getSupabase, refreshSubscription, signOut } from './session'
-import { getSubscription, onSubscriptionChange, type SubscriptionMeta } from './subscription'
+import { getSession, MSG_NO_CYBER, refreshSubscription, signOut } from './session'
+import { getAccount, getSubscription, onSubscriptionChange, saveAccount, type SubscriptionMeta } from './subscription'
 import { LoginPage } from './LoginPage'
 
 export const MSG_EXPIRED_BANNER = 'Abonnement expiré — contactez votre fournisseur pour le renouveler'
+export const MSG_UNVERIFIED_BANNER = "Connexion requise pour vérifier l'abonnement"
 export const graceMessage = (n: number): string => `Hors connexion — abonnement à vérifier sous ${n} jour(s)`
 
 type Account = {
+  /** 'unknown' : abonnement jamais vérifié sur ce poste (ou compte sans cyber). */
   status: SubscriptionStatus | 'unknown'
-  /** false : abonnement expiré, les actions IA sont désactivées. */
+  /** false : abonnement expiré ou non vérifié, les actions IA sont désactivées. */
   aiEnabled: boolean
+  /** Raison affichable quand l'IA est coupée par l'abonnement. */
+  aiOffReason: string | null
   subscription: SubscriptionMeta | null
   logout: () => void
 }
 
-const AccountContext = createContext<Account>({ status: 'unknown', aiEnabled: true, subscription: null, logout: () => {} })
+const AccountContext = createContext<Account>({ status: 'unknown', aiEnabled: true, aiOffReason: null, subscription: null, logout: () => {} })
 export const useAccount = (): Account => useContext(AccountContext)
 
 /** Garde d'accès : connexion requise, bannières d'abonnement, drapeau « IA autorisée ». */
@@ -25,58 +29,79 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [sub, setSub] = useState<SubscriptionMeta | null>(null)
   /** Vérification serveur réussie pendant cette session de l'appli. */
   const [verified, setVerified] = useState(false)
+  const [noCyber, setNoCyber] = useState(false)
   const [now, setNow] = useState(() => new Date())
 
   const check = useCallback(async () => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return
-    if ((await refreshSubscription()) === 'ok') setVerified(true)
+    const r = await refreshSubscription()
+    if (r === 'ok') {
+      setVerified(true)
+      setNoCyber(false)
+    }
+    if (r === 'no-cyber') setNoCyber(true)
     setSub(await getSubscription())
   }, [])
 
   useEffect(() => {
     let alive = true
     void (async () => {
-      const session = await getSession()
+      // « Connecté » = compte enregistré sur ce poste, sans dépendre d'un jeton encore valide (hors ligne).
+      let account = await getAccount()
+      if (!account) {
+        const session = await getSession() // poste connecté avant cette version
+        if (session) {
+          account = { userId: session.user.id, email: session.user.email ?? '' }
+          await saveAccount(account)
+        }
+      }
       if (!alive) return
-      setLoggedIn(!!session)
+      setLoggedIn(!!account)
       setSub(await getSubscription())
       setReady(true)
-      if (session) await check()
+      if (account) await check()
     })()
-    const { data } = getSupabase().auth.onAuthStateChange((_event, session) => {
-      setLoggedIn(!!session)
-      if (session) void check()
-    })
     const offSub = onSubscriptionChange(() => void getSubscription().then((s) => alive && setSub(s)))
     const tick = setInterval(() => setNow(new Date()), 60_000)
     const onOnline = () => void check()
     window.addEventListener('online', onOnline)
     return () => {
       alive = false
-      data.subscription.unsubscribe()
       offSub()
       clearInterval(tick)
       window.removeEventListener('online', onOnline)
     }
   }, [check])
 
+  const logout = useCallback(() => {
+    void signOut().then(() => {
+      setLoggedIn(false)
+      setVerified(false)
+      setNoCyber(false)
+      setSub(null)
+    })
+  }, [])
+
   const value = useMemo<Account>(() => {
     let status: Account['status'] = 'unknown'
-    if (sub) {
+    if (sub && !noCyber) {
       status = graceStatus(sub.lastServerDate, sub.paidUntil, now)
       // Serveur joint à l'instant et abonnement échu : pas de grâce, elle ne sert qu'hors ligne.
       if (verified && status === 'grace' && sub.paidUntil < sub.lastServerDate) status = 'expired'
     }
-    return { status, aiEnabled: status !== 'expired', subscription: sub, logout: () => void signOut().then(() => setLoggedIn(false)) }
-  }, [sub, now, verified])
+    const aiOffReason = noCyber ? MSG_NO_CYBER : status === 'expired' ? MSG_EXPIRED_BANNER : status === 'unknown' ? MSG_UNVERIFIED_BANNER : null
+    return { status, aiEnabled: aiOffReason === null, aiOffReason, subscription: sub, logout }
+  }, [sub, now, verified, noCyber, logout])
 
   if (!ready) return <p className="p-8 text-slate-500">Chargement…</p>
-  if (!loggedIn) return <LoginPage />
+  if (!loggedIn) {
+    return <LoginPage onLoggedIn={() => { setLoggedIn(true); setVerified(true); void getSubscription().then(setSub) }} />
+  }
 
   return (
     <AccountContext.Provider value={value}>
-      {value.status === 'expired' && (
-        <div role="alert" className="no-print bg-red-700 px-4 py-2 text-center text-sm font-medium text-white">{MSG_EXPIRED_BANNER}</div>
+      {value.aiOffReason && (
+        <div role="alert" className="no-print bg-red-700 px-4 py-2 text-center text-sm font-medium text-white">{value.aiOffReason}</div>
       )}
       {value.status === 'grace' && sub && (
         <div role="status" className="no-print bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-900">

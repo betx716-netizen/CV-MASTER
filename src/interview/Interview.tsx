@@ -10,6 +10,8 @@ type Props = {
   onDone: () => void
   /** Reformule la réponse en cours. Sans lui, le bouton « Rendre pro » reste désactivé. */
   onRephrase?: (text: string) => Promise<RephraseReply> | void
+  /** Pourquoi « Rendre pro » est coupé (ex. abonnement expiré), affiché en info-bulle. */
+  disabledReason?: string | null
 }
 
 /** Texte reformulé à mettre dans le champ, ou message à afficher (la saisie est gardée). */
@@ -19,7 +21,7 @@ export type RephraseReply = { text: string } | { message: string }
 const newCursor = (): Cursor => ({ experienceId: crypto.randomUUID(), educationId: crypto.randomUUID() })
 
 /** Une question à la fois ; chaque réponse est écrite dans le CV tout de suite. Entrée = suivante. */
-export function Interview({ cvId, onDone, onRephrase }: Props) {
+export function Interview({ cvId, onDone, onRephrase, disabledReason }: Props) {
   const [cv, setCv] = useState<CV | null>(null)
   const [missing, setMissing] = useState(false)
   const [index, setIndex] = useState(0)
@@ -167,7 +169,7 @@ export function Interview({ cvId, onDone, onRephrase }: Props) {
           <button
             type="button"
             disabled={!onRephrase}
-            title={onRephrase ? undefined : "Disponible avec l'IA (bientôt)"}
+            title={onRephrase ? undefined : (disabledReason ?? "Disponible avec l'IA (bientôt)")}
             onClick={() => void rephrase()}
             className={`${btn} ml-auto border border-slate-300 bg-white text-slate-800 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400`}
           >
