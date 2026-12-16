@@ -2,7 +2,7 @@ import { AccountBar } from '../account/UsageBadge'
 import { ArrowLeft, Info, MessageSquareText, Printer, Target, Upload } from 'lucide-react'
 import { btnDark, btnGold } from '../ui/brand'
 import { useAccount } from '../account/AccountContext'
-import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useDeferredValue, useMemo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CV, PaperSize } from '../domain/cv'
 import { exportPdf } from '../export/exportPdf'
 import { getCV, listVersions, saveCV } from '../store/cvs'
@@ -21,6 +21,7 @@ import { TemplatePicker } from './sections/TemplatePicker'
 import { handleShortcut } from './shortcuts'
 import { onAiResult } from '../ai/events'
 import { mergeParsed } from '../ai/merge'
+import { exampleFor, showsExample } from './example'
 
 export const AUTOSAVE_DELAY_MS = 500
 
@@ -208,8 +209,8 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
     const onKey = (e: KeyboardEvent) =>
       handleShortcut(e, {
         addItem: () => addItem(current.current),
-        print: () => cv && exportPdf(cv),
-        exportPdf: () => cv && exportPdf(cv),
+        print: () => cv && !showsExample(cv) && exportPdf(cv),
+        exportPdf: () => cv && !showsExample(cv) && exportPdf(cv),
         goToSection,
       })
     window.addEventListener('keydown', onKey)
@@ -223,6 +224,8 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
   }, [flush])
 
   const preview = useDeferredValue(cv)
+  const example = preview !== null && showsExample(preview)
+  const shown = useMemo(() => (preview && example ? exampleFor(preview) : preview), [preview, example])
   const loaded = cv !== null && preview !== null // le formulaire n'est affiché que dans ce cas
   // Champs remplis par un import : surbrillance ~5 s (chemins des champs, voir import/changed.ts).
   const [active, setActive] = useState<ReadonlySet<string>>(() => new Set(highlight))
@@ -271,7 +274,8 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
           )}
           <div className="ml-auto flex items-center gap-2">
             <AccountBar />
-            <button type="button" onClick={() => exportPdf(cv)} title="Ctrl+P · Ctrl+S" className={`${btnGold} ml-1`}>
+            <button type="button" onClick={() => exportPdf(cv)} disabled={showsExample(cv)}
+              title={showsExample(cv) ? 'Remplissez le CV avant d\'imprimer' : 'Ctrl+P · Ctrl+S'} className={`${btnGold} ml-1 disabled:cursor-not-allowed disabled:opacity-50`}>
               <Printer size={16} aria-hidden="true" />Imprimer / PDF
             </button>
           </div>
@@ -336,8 +340,8 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
           </p>
         </div>
         </HighlightContext.Provider>
-        <PreviewPane paperSize={preview.paperSize}>
-          <CvDocument cv={preview} fitOnePage={fitOnePage} />
+        <PreviewPane paperSize={preview.paperSize} example={example}>
+          <CvDocument cv={shown ?? preview} fitOnePage={fitOnePage} />
         </PreviewPane>
       </div>
     </div>
@@ -356,7 +360,7 @@ const PAGE_WIDTH_PX = { A4: (210 / 25.4) * 96, A3: (297 / 25.4) * 96 }
 const PREVIEW_PADDING_PX = 48
 
 /** Aperçu réduit à la largeur du panneau (écrans 1366 px) ; l'impression reste à 100 % (voir print.css). */
-function PreviewPane({ paperSize, children }: { paperSize: PaperSize; children: ReactNode }) {
+function PreviewPane({ paperSize, example, children }: { paperSize: PaperSize; example: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
   useEffect(() => {
@@ -370,9 +374,16 @@ function PreviewPane({ paperSize, children }: { paperSize: PaperSize; children: 
     return () => ro.disconnect()
   }, [paperSize])
   return (
-    <div ref={ref} data-testid="apercu" style={{ '--preview-scale': scale } as CSSProperties}
-      className="cv-preview cv-preview-dark flex-1 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] bg-[radial-gradient(ellipse_at_top,rgba(27,58,92,0.45),transparent_60%)] p-6 print:overflow-visible print:bg-white print:bg-none print:p-0">
-      {children}
+    <div className={`relative flex min-w-0 flex-1 ${example ? 'no-print' : ''}`}>
+      {example && (
+        <p data-testid="exemple" className="no-print pointer-events-none absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-full border border-[#C9A84C]/40 bg-black/70 px-3 py-1 text-[11px] font-bold text-[#E5C977] backdrop-blur">
+          Exemple — remplissez le formulaire
+        </p>
+      )}
+      <div ref={ref} data-testid="apercu" data-example={example ? 'true' : undefined} style={{ '--preview-scale': scale } as CSSProperties}
+        className="cv-preview cv-preview-dark flex-1 overflow-y-auto overflow-x-hidden bg-[#0a0a0a] bg-[radial-gradient(ellipse_at_top,rgba(27,58,92,0.45),transparent_60%)] p-6 print:overflow-visible print:bg-white print:bg-none print:p-0">
+        {children}
+      </div>
     </div>
   )
 }

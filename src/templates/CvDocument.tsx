@@ -378,3 +378,20 @@ export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasure
     </div>
   )
 }
+
+/**
+ * Page 1 seule, rendue statiquement (sans mesure ni pagination) : pour les vignettes du sélecteur de modèles.
+ * Le contenu qui dépasse est simplement coupé (overflow caché par la page).
+ */
+export function CvFirstPage({ cv: rawCv }: { cv: CV }) {
+  const def = getTemplate(rawCv.templateId)
+  const cv = useMemo(() => clean(rawCv), [rawCv])
+  const blocks = useMemo(() => buildBlocks(cv, def), [cv, def])
+  const withSide = def.layout !== 'single'
+  return (
+    <div className="cv-document">
+      <style>{def.css}</style>
+      <Page def={def} cv={cv} page={1} total={1} main={blocks.main} side={withSide ? blocks.side : null} />
+    </div>
+  )
+}
