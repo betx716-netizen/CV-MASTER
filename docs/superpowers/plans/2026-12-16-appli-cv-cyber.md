@@ -37,7 +37,7 @@
 
 ---
 
-### Tâche 1 : Projet et modèle de données du CV
+### Task 1: Projet et modèle de données du CV
 
 **Fichiers :**
 - Créer : `cv-cyber/` (Vite React TS, Tailwind, Vitest, Playwright), `src/domain/cv.ts`, `src/domain/sanitize.ts`
@@ -56,7 +56,7 @@
 - [ ] Étape 4 : implémenter `cv.ts` et `sanitize.ts`.
 - [ ] Étape 5 : `npx vitest run src/domain` → OK. Commit `feat: modèle CV`.
 
-### Tâche 2 : Stockage local (clients, CV, versions, file IA)
+### Task 2: Stockage local (clients, CV, versions, file IA)
 
 **Fichiers :** Créer `src/store/db.ts`, `src/store/clients.ts`, `src/store/cvs.ts` · Test : `src/store/*.test.ts` (avec `fake-indexeddb`)
 
@@ -72,7 +72,7 @@
 - [ ] Étape 1 : tests : `searchClients("kone")` trouve « Koné Awa » ; `createVersion` laisse l'original identique en base et la nouvelle version a `parentId` égal à l'id de l'original.
 - [ ] Étape 2 : lancer → ÉCHEC. Étape 3 : implémenter. Étape 4 : lancer → OK. Étape 5 : commit.
 
-### Tâche 3 : Moteur de pagination A4
+### Task 3: Moteur de pagination A4
 
 **Fichiers :** Créer `src/render/paginate.ts` · Test : `src/render/paginate.test.ts`
 
@@ -87,7 +87,7 @@ Règles : un bloc n'est jamais coupé ; un titre de rubrique reste sur la même 
 - [ ] Étape 1 : tests : 3 blocs de 100 sur une page de 250 → 2 pages ; un titre en bas de page passe sur la page suivante avec son élément ; 15 expériences de 120 sur une page de 1000 → aucune page vide, aucun titre isolé (point d'attention 1) ; `fitScale` d'un total de 1100 sur 1000 → environ 0,909 ; d'un total de 2000 → `null`.
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 4 : Modèles de CV et règles ATS
+### Task 4: Modèles de CV et règles ATS
 
 **Fichiers :** Créer `src/templates/index.ts`, `src/templates/<nom>.tsx` (8 modèles), `src/templates/CvDocument.tsx`, `src/templates/print.css`, `src/templates/ats.ts` · Test : `src/templates/ats.test.ts`, `e2e/print.spec.ts`
 
@@ -105,7 +105,7 @@ Modèles : 3 sur une colonne avec `atsSafe: true` (Classique, Sobre, Net), 5 var
 - [ ] Étape 2 : e2e Playwright : `page.pdf({ format: "A4" })` sur un CV de démonstration, puis extraction du texte avec pdfjs : le nom et le premier intitulé de poste sont présents en texte.
 - [ ] Étape 3 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 5 : Éditeur rapide et aperçu en direct
+### Task 5: Éditeur rapide et aperçu en direct
 
 **Fichiers :** Créer `src/editor/Editor.tsx`, `src/editor/sections/*.tsx`, `src/editor/shortcuts.ts`, `src/app/ClientsPage.tsx` · Test : `src/editor/Editor.test.tsx`
 
@@ -118,7 +118,7 @@ Modèles : 3 sur une colonne avec `atsSafe: true` (Classique, Sobre, Net), 5 var
 - [ ] Étape 1 : tests : taper un nom met à jour l'aperçu ; Ctrl+Entrée dans Expérience ajoute une expérience vide avec le focus dedans ; après 500 ms, `getCV` renvoie la modification.
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 6 : Entretien guidé
+### Task 6: Entretien guidé
 
 **Fichiers :** Créer `src/interview/questions.ts`, `src/interview/Interview.tsx` · Test : `src/interview/Interview.test.tsx`
 
@@ -131,7 +131,7 @@ Une question à la fois, en langage simple (« Quel est ton dernier diplôme ? �
 - [ ] Étape 1 : tests : répondre « Non » à « déjà travaillé ? » saute les questions sur les expériences ; à la fin, le CV contient diplôme et école.
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 7 : Serveur Supabase : comptes, abonnements, quota IA
+### Task 7: Serveur Supabase : comptes, abonnements, quota IA
 
 **Fichiers :** Créer `supabase/migrations/0001_init.sql`, `supabase/functions/ai/index.ts`, `supabase/functions/ai/quota.ts` · Test : `supabase/functions/ai/quota.test.ts` (Deno), `supabase/tests/quota.sql` (pgTAP)
 
@@ -147,7 +147,7 @@ Le jour est calculé en UTC (heure d'Abidjan). L'abonnement est vérifié avec `
 - [ ] Étape 1 : tests : 30 appels passent et le 31e renvoie `quota` ; deux `consume_ai` en parallèle sur `count = 29` → exactement un `ok` (point d'attention 3) ; un abonnement expiré renvoie `expired` sans décompter ; le compteur repart à 0 le jour suivant.
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 8 : Client IA, prompts et file hors ligne
+### Task 8: Client IA, prompts et file hors ligne
 
 **Fichiers :** Créer `supabase/functions/ai/prompts.ts`, `supabase/functions/ai/validate.ts`, `src/ai/client.ts`, `src/ai/queue.ts`, `src/ai/merge.ts` · Test : `src/ai/*.test.ts`, `supabase/functions/ai/validate.test.ts`
 
@@ -164,7 +164,7 @@ Les prompts demandent du JSON strict conforme au schéma, en français professio
 - [ ] Étape 1 : tests : hors ligne, `runAi` renvoie `queued` et crée un `AiJob` ; `flushQueue` le traite au retour du réseau ; une sortie JSON cassée donne `failed` avec « L'IA n'a pas compris, vérifiez le texte » et le CV reste intact (point d'attention 2) ; une sortie qui ajoute une entreprise absente de la source est rejetée par `validateOutput` ; `mergeParsed` ne remplace pas un nom déjà saisi.
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 9 : Écran « Importer »
+### Task 9: Écran « Importer »
 
 **Fichiers :** Créer `src/import/ImportPanel.tsx`, `src/import/extract.ts`, `src/import/voice.ts` · Test : `src/import/extract.test.ts`, `src/import/ImportPanel.test.tsx`
 
@@ -177,7 +177,7 @@ Word et PDF : le texte est extrait en local, puis envoyé à `parse_text`. La di
 - [ ] Étape 1 : tests : `extractText` d'un .docx de test contient « Licence » ; coller un message WhatsApp avec emojis appelle `parse_text` avec du texte nettoyé ; si l'IA renvoie `quota`, la bannière « IA épuisée pour aujourd'hui, reprise demain » s'affiche et l'onglet Coller garde le texte.
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 10 : « Adapter à une offre » et score
+### Task 10: « Adapter à une offre » et score
 
 **Fichiers :** Créer `src/tailor/TailorPanel.tsx`, `src/tailor/score.ts` · Test : `src/tailor/score.test.ts`, `src/tailor/TailorPanel.test.tsx`
 
@@ -190,7 +190,7 @@ Le serveur renvoie `{ keywords: string[], cv: Partial<CV> }`. Le score est recal
 - [ ] Étape 1 : tests : `matchScore` avec 4 mots-clés dont 3 présents → 75 % et 1 manquant ; après l'adaptation, l'original est inchangé et une version 2 existe avec le bon libellé.
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 11 : Connexion, abonnement, grâce hors ligne et compteur
+### Task 11: Connexion, abonnement, grâce hors ligne et compteur
 
 **Fichiers :** Créer `src/account/session.ts`, `src/account/grace.ts`, `src/account/UsageBadge.tsx`, `src/account/LoginPage.tsx` · Test : `src/account/grace.test.ts`
 
@@ -203,7 +203,7 @@ Un seul compte (email + mot de passe) par cyber, utilisable sur plusieurs postes
 - [ ] Étape 1 : tests : `paidUntil` dépassé mais moins de 3 jours depuis `lastServerDate` → `grace` ; 4 jours → `expired` ; `nowLocal` antérieur à `lastServerDate` → `expired` (point d'attention 4).
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 12 : Espace admin de Guy
+### Task 12: Espace admin de Guy
 
 **Fichiers :** Créer `src/admin/AdminPage.tsx`, `supabase/migrations/0002_admin.sql` · Test : `supabase/tests/admin.sql`
 
@@ -213,7 +213,7 @@ Un seul compte (email + mot de passe) par cyber, utilisable sur plusieurs postes
 - [ ] Étape 1 : tests : un non-admin qui appelle `admin_extend` reçoit une erreur de permission ; `admin_extend(c, 1)` sur un abonnement expiré part d'aujourd'hui, et sur un abonnement actif part de `paid_until`.
 - [ ] Étape 2 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 13 : PWA, hors ligne, export et performance
+### Task 13: PWA, hors ligne, export et performance
 
 **Fichiers :** Modifier `vite.config.ts` (vite-plugin-pwa), créer `src/app/online.ts`, `src/export/exportPdf.ts` · Test : `e2e/offline.spec.ts`, `e2e/perf.spec.ts`
 
@@ -227,7 +227,7 @@ Tout le shell de l'appli et les polices sont mis en cache. Les bibliothèques lo
 - [ ] Étape 2 : e2e perf : bundle initial ≤ 250 Ko gzip ; l'appli est interactive en moins de 2 s avec un CPU ralenti ×4.
 - [ ] Étape 3 : ÉCHEC → implémenter → OK → commit.
 
-### Tâche 14 : Vérification finale
+### Task 14: Vérification finale
 
 - [ ] `npx vitest run && npx playwright test && supabase test db` → tout passe.
 - [ ] Parcours manuel chronométré : message WhatsApp → CV imprimé en moins de 5 minutes ; entretien guidé → CV en moins de 5 minutes.
