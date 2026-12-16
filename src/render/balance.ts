@@ -1,4 +1,4 @@
-import { paginate, type Block } from './paginate'
+import { paginate, paginateBalanced, type Block } from './paginate'
 
 export type Column = 'main' | 'side'
 
@@ -33,6 +33,8 @@ export type BalanceResult = {
   diff: number
   /** Rubriques hors de leur colonne par défaut. */
   moves: number
+  /** Pages minimales de la colonne latérale seule (remplissage glouton). */
+  sideMin?: number
 }
 
 /** Écart toléré (part de la hauteur de page) pour préférer le placement par défaut du modèle. */
@@ -48,12 +50,16 @@ function evaluate(input: BalanceInput, assignment: Record<string, Column>): Bala
       if (!s || (input.single ? col !== 'main' : assignment[k] !== col)) return []
       return s.blocks[col] ?? []
     })
-  const main = paginate(column('main'), input.pageHeight.main)
-  const side = input.single ? [] : paginate(column('side'), input.pageHeight.side)
-  const pages = Math.max(main.length, side.length, 1)
+  const mainBlocks = column('main')
+  const sideBlocks = input.single ? [] : column('side')
+  // Nombre minimal de pages (remplissage glouton), puis répartition équilibrée de chaque colonne sur ces pages.
+  const sideMin = paginate(sideBlocks, input.pageHeight.side).length
+  const pages = Math.max(paginate(mainBlocks, input.pageHeight.main).length, sideMin, 1)
+  const main = paginateBalanced(mainBlocks, input.pageHeight.main, pages)
+  const side = input.single ? [] : paginateBalanced(sideBlocks, input.pageHeight.side, pages)
   const diff = input.single ? 0 : Math.abs(sum(main[pages - 1]) - sum(side[pages - 1]))
   const moves = input.sections.filter((s) => assignment[s.key] !== s.home).length
-  return { assignment, main, side, pages, diff, moves }
+  return { assignment, main, side, pages, diff, moves, sideMin }
 }
 
 /**

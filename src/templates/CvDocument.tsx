@@ -417,7 +417,7 @@ export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasure
       const assignment = Object.fromEntries(Object.entries(fit.result.assignment).filter(([k]) => k !== '__head')) as Assignment
       const base = { assignment, factor: fit.factor, sidePages: ids(fit.result.side) }
       // Ancienne option « tenir sur une page » : réduction visuelle de la colonne principale, si l'auto-ajustement n'a pas suffi.
-      const scale = fitOnePage && fit.result.pages > 1 && fit.result.side.length <= 1 ? fitScale(chosen.mainBlocks, chosen.mainH) : null
+      const scale = fitOnePage && fit.result.pages > 1 && (fit.result.sideMin ?? fit.result.side.length) <= 1 ? fitScale(chosen.mainBlocks, chosen.mainH) : null
       const next: Layout =
         scale !== null && scale < 1
           ? { ...base, pages: [chosen.mainBlocks.map((b) => b.id)], scale }
