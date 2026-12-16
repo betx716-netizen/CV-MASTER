@@ -2,7 +2,7 @@ import { useContext } from 'react'
 import { AddButton, HighlightContext, RemoveButton, Section } from './Field'
 
 type Props = {
-  id: 'competences' | 'interets'
+  id: 'competences' | 'interets' | 'outils' | 'qualites'
   title: string
   hint: string
   itemLabel: string
@@ -14,7 +14,7 @@ type Props = {
 /** Liste de mots courts (compétences, centres d'intérêt). */
 export function TagsSection({ id, title, hint, itemLabel, items, onChange, onAdd }: Props) {
   const imported = useContext(HighlightContext)
-  const root = id === 'competences' ? 'skills' : 'interests'
+  const root = { competences: 'skills', interets: 'interests', outils: 'itTools', qualites: 'softSkills' }[id]
   return (
     <Section id={id} title={title} hint={hint}>
       <div className="grid grid-cols-2 gap-2">

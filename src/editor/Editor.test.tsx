@@ -9,6 +9,7 @@ import { saveAccount } from '../account/subscription'
 import { Editor, HIGHLIGHT_MS } from './Editor'
 import * as pdf from '../export/exportPdf'
 import * as cvs from '../store/cvs'
+import * as photo from './photo'
 
 afterEach(() => {
   cleanup()
@@ -234,5 +235,36 @@ describe('Editor — versions et adaptation à une offre', () => {
     expect(screen.queryByLabelText('Version du CV')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Adapter à une offre' }))
     expect(await screen.findByLabelText("Texte de l'offre")).toBeTruthy()
+  })
+  it('site web, outils, qualités, format et taille du texte sont enregistrés', async () => {
+    const cv = await openEditor()
+    fireEvent.change(screen.getByLabelText('Site web / LinkedIn'), { target: { value: 'linkedin.com/in/awa' } })
+    fireEvent.click(screen.getByRole('button', { name: /ajouter : outil/i }))
+    fireEvent.change(await screen.findByLabelText('Outil'), { target: { value: 'Excel' } })
+    fireEvent.click(screen.getByRole('button', { name: /ajouter : qualité/i }))
+    fireEvent.change(await screen.findByLabelText('Qualité'), { target: { value: 'Sérieux' } })
+    fireEvent.change(screen.getByLabelText('Format du papier'), { target: { value: 'A3' } })
+    fireEvent.change(screen.getByLabelText('Taille du texte'), { target: { value: '1.1' } })
+    expect(screen.getByText('Outils informatiques & logiciels')).toBeTruthy()
+    await waitFor(async () => {
+      const saved = (await getCV(cv.id))!
+      expect(saved.identity.website).toBe('linkedin.com/in/awa')
+      expect(saved.itTools).toEqual(['Excel'])
+      expect(saved.softSkills).toEqual(['Sérieux'])
+      expect(saved.paperSize).toBe('A3')
+      expect(saved.fontScale).toBeCloseTo(1.1)
+    })
+    expect(document.querySelector('[data-testid="apercu"] .a4-page.paper-a3')).toBeTruthy()
+  })
+
+  it('photo : ajouter (réduite, JPEG) puis retirer', async () => {
+    const cv = await openEditor()
+    vi.spyOn(photo, 'readPhoto').mockResolvedValue('data:image/jpeg;base64,AAAA')
+    const file = new File(['x'], 'moi.png', { type: 'image/png' })
+    fireEvent.change(screen.getByLabelText('Choisir une photo'), { target: { files: [file] } })
+    await waitFor(async () => expect((await getCV(cv.id))?.identity.photo).toBe('data:image/jpeg;base64,AAAA'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+    await waitFor(async () => expect((await getCV(cv.id))?.identity.photo).toBeNull())
+    expect(screen.getByRole('button', { name: 'Ajouter une photo' })).toBeTruthy()
   })
 })

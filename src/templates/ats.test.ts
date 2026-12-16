@@ -137,3 +137,22 @@ describe('CvDocument', () => {
     for (const p of pages) expect(p.querySelectorAll('[data-block-id]').length).toBeLessThanOrEqual(8)
   })
 })
+
+describe('format du papier et champs Magic CV', () => {
+  it('A4 par défaut, A3 via la classe paper-a3 ; taille du texte en variable CSS', () => {
+    const a4 = renderCv(demoCV)
+    const page = a4.querySelector('.cv-document > .a4-page') as HTMLElement
+    expect(page.classList.contains('paper-a4')).toBe(true)
+    expect(page.dataset.paper).toBe('A4')
+    cleanup()
+    const a3 = renderCv({ ...demoCV, paperSize: 'A3', fontScale: 1.1 })
+    const page3 = a3.querySelector('.cv-document > .a4-page') as HTMLElement
+    expect(page3.classList.contains('paper-a3')).toBe(true)
+    expect(page3.style.getPropertyValue('--font-scale')).toBe('1.1')
+  })
+
+  it('le CV nettoyé garde les nouveaux champs sans casser le rendu', () => {
+    const c = renderCv({ ...demoCV, itTools: ['Excel'], softSkills: ['Sérieux'], identity: { ...demoCV.identity, website: 'a.ci' } })
+    expect(c.querySelector('.cv-document > .a4-page')).not.toBeNull()
+  })
+})

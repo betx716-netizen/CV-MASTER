@@ -5,11 +5,13 @@ import type { AiAction } from './quota.ts'
 export type ParsedExperience = { role: string; company: string; city: string; start: string; end: string | null; bullets: string[] }
 export type ParsedEducation = { degree: string; school: string; year: string }
 export type ParsedCv = {
-  identity: { firstName: string; lastName: string; title: string; phone: string; email: string; city: string }
+  identity: { firstName: string; lastName: string; title: string; phone: string; email: string; city: string; website?: string }
   profile: string
   experiences: ParsedExperience[]
   education: ParsedEducation[]
   skills: string[]
+  itTools?: string[]
+  softSkills?: string[]
   languages: { name: string; level: string }[]
   interests: string[]
 }
@@ -69,6 +71,8 @@ function parseCvShape(raw: unknown): ParsedCv | string {
     if (v === undefined) return `identity.${k}`
     identity[k] = v
   }
+  const website = str(id, 'website')
+  if (website === undefined) return 'identity.website'
   const profile = str(raw, 'profile')
   if (profile === undefined) return 'profile'
   const list = (k: string) => (raw[k] === undefined ? [] : raw[k])
@@ -94,7 +98,9 @@ function parseCvShape(raw: unknown): ParsedCv | string {
   const skills = list('skills')
   const interests = list('interests')
   const langs = list('languages')
-  if (!strArr(skills) || !strArr(interests) || !Array.isArray(langs)) return 'lists'
+  const itTools = list('itTools')
+  const softSkills = list('softSkills')
+  if (!strArr(skills) || !strArr(interests) || !strArr(itTools) || !strArr(softSkills) || !Array.isArray(langs)) return 'lists'
   const languages: { name: string; level: string }[] = []
   for (const l of langs) {
     if (!isObj(l)) return 'language'
@@ -103,7 +109,13 @@ function parseCvShape(raw: unknown): ParsedCv | string {
     if (name === undefined || level === undefined) return 'language'
     languages.push({ name, level })
   }
-  return { identity, profile, experiences, education, skills, languages, interests }
+  return {
+    identity: website ? { ...identity, website } : identity,
+    profile, experiences, education, skills,
+    ...(itTools.length ? { itTools } : {}),
+    ...(softSkills.length ? { softSkills } : {}),
+    languages, interests,
+  }
 }
 
 /**

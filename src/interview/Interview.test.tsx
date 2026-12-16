@@ -51,6 +51,8 @@ describe('Interview', () => {
     await screen.findByText(/qu'est-ce que tu sais faire/i)
     expect(screen.queryByText(/quel était ton poste/i)).toBeNull()
     await answer(/qu'est-ce que tu sais faire/i, 'Word, Excel')
+    await answer(/outils informatiques/i, 'Word, Excel')
+    await answer(/tes qualités/i, 'Sérieux, ponctuel')
     await answer(/langues/i, 'Français, Anglais')
     await answer(/aimes faire|intérêt|loisir/i, 'Football; Musique')
     await vi.waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
@@ -59,6 +61,8 @@ describe('Interview', () => {
     expect(saved.education).toEqual([expect.objectContaining({ degree: 'BTS Secrétariat', school: 'IUPA', year: '2024' })])
     expect(saved.experiences).toEqual([])
     expect(saved.skills).toEqual(['Word', 'Excel'])
+    expect(saved.itTools).toEqual(['Word', 'Excel'])
+    expect(saved.softSkills).toEqual(['Sérieux', 'ponctuel'])
     expect(saved.languages.map((l) => l.name)).toEqual(['Français', 'Anglais'])
     expect(saved.interests).toEqual(['Football', 'Musique'])
   })
@@ -81,6 +85,8 @@ describe('Interview', () => {
     await answer(/qu'est-ce que tu faisais/i, 'Vendre des habits')
     await answer(/autre expérience/i, 'Non')
     await answer(/qu'est-ce que tu sais faire/i, '')
+    await answer(/outils informatiques/i, '')
+    await answer(/tes qualités/i, '')
     await answer(/langues/i, '')
     await answer(/aimes faire|intérêt|loisir/i, '')
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
@@ -145,7 +151,7 @@ describe('Interview', () => {
     await answer(/tu y es toujours/i, 'toujours')
     await answer(/qu'est-ce que tu faisais/i, '')
     await answer(/autre expérience/i, 'Non')
-    for (const re of [/sais faire/i, /langues/i, /aimes faire/i]) await answer(re, '')
+    for (const re of [/sais faire/i, /outils informatiques/i, /tes qualités/i, /langues/i, /aimes faire/i]) await answer(re, '')
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
     const saved = (await getCV(cv.id))!
     expect(saved.experiences.map((e) => [e.start, e.end])).toEqual([['2020', '2022'], ['2023', null]])
@@ -154,6 +160,8 @@ describe('Interview', () => {
   it('relancé sur un CV déjà rempli : ajoute sans écraser ni doubler les listes', async () => {
     const cv = emptyCV('c1')
     cv.skills = ['Word']
+    cv.itTools = ['Excel']
+    cv.softSkills = ['Sérieux']
     cv.languages = [{ name: 'Français', level: 'langue maternelle' }]
     cv.interests = ['Football']
     cv.education = [{ id: 'e0', degree: 'BAC', school: 'Lycée', year: '2020' }]
@@ -164,12 +172,16 @@ describe('Interview', () => {
     for (const re of [/ton prénom/i, /nom de famille/i, /téléphone/i, /ville/i, /métier/i, /dernier diplôme/i, /quelle école/i, /quelle année/i]) await answer(re, '')
     await answer(/déjà travaillé/i, 'Non')
     await answer(/sais faire/i, 'word, Excel')
+    await answer(/outils informatiques/i, 'excel, Word')
+    await answer(/tes qualités/i, 'sérieux; Ponctuel')
     await answer(/langues/i, 'français; Anglais (courant, B2)')
     await answer(/aimes faire/i, 'football, Musique')
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled())
     const saved = (await getCV(cv.id))!
     expect(saved.education).toHaveLength(1)
     expect(saved.skills).toEqual(['Word', 'Excel'])
+    expect(saved.itTools).toEqual(['Excel', 'Word'])
+    expect(saved.softSkills).toEqual(['Sérieux', 'Ponctuel'])
     expect(saved.languages).toEqual([{ name: 'Français', level: 'langue maternelle' }, { name: 'Anglais', level: 'courant, B2' }])
     expect(saved.interests).toEqual(['Football', 'Musique'])
   })

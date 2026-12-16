@@ -10,6 +10,8 @@ export const demoCV: CV = {
   label: 'Version 1',
   templateId: DEFAULT_TEMPLATE_ID,
   accentColor: DEFAULT_ACCENT_COLOR,
+  paperSize: 'A4',
+  fontScale: 1,
   identity: {
     firstName: 'Aya Christelle',
     lastName: 'Kouassi',
@@ -18,6 +20,7 @@ export const demoCV: CV = {
     email: 'aya.kouassi@gmail.com',
     city: 'Abidjan, Cocody',
     photo: null,
+    website: '',
   },
   profile:
     "Assistante transit avec trois ans d'expérience au Port autonome d'Abidjan. Habituée au suivi des " +
@@ -63,6 +66,8 @@ export const demoCV: CV = {
     { id: 'f1', degree: 'Licence professionnelle en Commerce international', school: 'Université Félix Houphouët-Boigny, Abidjan', year: '2022' },
     { id: 'f2', degree: 'BTS Gestion commerciale', school: 'Institut Universitaire d’Abidjan', year: '2020' },
   ],
+  itTools: [],
+  softSkills: [],
   skills: ['Procédures douanières', 'Suivi des conteneurs', 'Incoterms 2020', 'Excel et Word', 'Relation client', 'Classement et archivage'],
   languages: [
     { name: 'Français', level: 'langue maternelle' },

@@ -80,3 +80,13 @@ test('une expérience plus haute qu\'une page continue sur la page suivante sans
   const all = (await pdfPagesText(page)).join(' ').replace(/\s+/g, ' ')
   for (let n = 1; n <= 70; n++) expect(all).toContain(`Mission détaillée numéro ${n} `.trim())
 })
+
+test('papier A3 : la page imprimée fait 297 x 420 mm', async ({ page }) => {
+  await open(page, 'template=classique&paper=A3')
+  await page.emulateMedia({ media: 'print' })
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true })
+  const doc = await getDocument({ data: new Uint8Array(pdf), useSystemFonts: true }).promise
+  const [x0, y0, x1, y1] = (await doc.getPage(1)).view
+  expect(Math.round(((x1 - x0) / 72) * 25.4)).toBe(297)
+  expect(Math.round(((y1 - y0) / 72) * 25.4)).toBe(420)
+})

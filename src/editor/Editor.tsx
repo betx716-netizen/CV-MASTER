@@ -1,7 +1,7 @@
 import { AccountBar } from '../account/UsageBadge'
 import { useAccount } from '../account/AccountContext'
 import { useCallback, useDeferredValue, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { CV } from '../domain/cv'
+import type { CV, PaperSize } from '../domain/cv'
 import { exportPdf } from '../export/exportPdf'
 import { getCV, listVersions, saveCV } from '../store/cvs'
 import { TailorPanel } from '../tailor/TailorPanel'
@@ -14,6 +14,7 @@ import { IdentitySection } from './sections/IdentitySection'
 import { LanguagesSection } from './sections/LanguagesSection'
 import { ProfileSection } from './sections/ProfileSection'
 import { TagsSection } from './sections/TagsSection'
+import { PageOptions } from './sections/PageOptions'
 import { TemplatePicker } from './sections/TemplatePicker'
 import { handleShortcut } from './shortcuts'
 import { onAiResult } from '../ai/events'
@@ -307,17 +308,25 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
           <EducationSection items={cv.education} onChange={(education) => update((c) => ({ ...c, education }))} onAdd={() => addItem('formation')} />
           <TagsSection id="competences" title={SECTION_TITLES.competences} hint="Alt+4 · Ctrl+Entrée pour ajouter" itemLabel="Compétence"
             items={cv.skills} onChange={(skills) => update((c) => ({ ...c, skills }))} onAdd={() => addItem('competences')} />
+          <TagsSection id="outils" title="Outils informatiques & logiciels" hint="Ctrl+Entrée pour ajouter" itemLabel="Outil"
+            items={cv.itTools} onChange={(itTools) => update((c) => ({ ...c, itTools }))}
+            onAdd={() => { pendingFocus.current = `outils-${cv.itTools.length}`; update((c) => ({ ...c, itTools: [...c.itTools, ''] })) }} />
+          <TagsSection id="qualites" title="Qualités" hint="Ctrl+Entrée pour ajouter" itemLabel="Qualité"
+            items={cv.softSkills} onChange={(softSkills) => update((c) => ({ ...c, softSkills }))}
+            onAdd={() => { pendingFocus.current = `qualites-${cv.softSkills.length}`; update((c) => ({ ...c, softSkills: [...c.softSkills, ''] })) }} />
           <LanguagesSection items={cv.languages} onChange={(languages) => update((c) => ({ ...c, languages }))} onAdd={() => addItem('langues')} />
           <TagsSection id="interets" title={SECTION_TITLES.interets} hint="Alt+6 · Ctrl+Entrée pour ajouter" itemLabel="Centre d'intérêt"
             items={cv.interests} onChange={(interests) => update((c) => ({ ...c, interests }))} onAdd={() => addItem('interets')} />
           <TemplatePicker value={cv.templateId} onChange={(templateId) => update((c) => ({ ...c, templateId }))}
             fitOnePage={fitOnePage} onFitOnePage={setFitOnePage} />
+          <PageOptions paperSize={cv.paperSize} fontScale={cv.fontScale}
+            onPaperSize={(paperSize) => update((c) => ({ ...c, paperSize }))} onFontScale={(fontScale) => update((c) => ({ ...c, fontScale }))} />
           <p className="pb-4 text-xs text-slate-500">
             Raccourcis : Alt+1 à 6 = rubriques · Ctrl+Entrée = ajouter · Ctrl+P = imprimer · Ctrl+S = PDF
           </p>
         </div>
         </HighlightContext.Provider>
-        <PreviewPane>
+        <PreviewPane paperSize={preview.paperSize}>
           <CvDocument cv={preview} fitOnePage={fitOnePage} />
         </PreviewPane>
       </div>
@@ -329,15 +338,15 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
 function isEmpty(cv: CV): boolean {
   const { firstName, lastName, title, phone, city } = cv.identity
   return ![firstName, lastName, title, phone, city, cv.profile].some(Boolean) && !cv.experiences.length && !cv.education.length
-    && !cv.skills.length && !cv.languages.length && !cv.interests.length
+    && !cv.skills.length && !cv.itTools.length && !cv.softSkills.length && !cv.languages.length && !cv.interests.length
 }
 
-/** Largeur d'une page A4 en px CSS (210 mm). */
-const A4_WIDTH_PX = (210 / 25.4) * 96
+/** Largeur d'une page en px CSS (A4 210 mm, A3 297 mm). */
+const PAGE_WIDTH_PX = { A4: (210 / 25.4) * 96, A3: (297 / 25.4) * 96 }
 const PREVIEW_PADDING_PX = 48
 
 /** Aperçu réduit à la largeur du panneau (écrans 1366 px) ; l'impression reste à 100 % (voir print.css). */
-function PreviewPane({ children }: { children: ReactNode }) {
+function PreviewPane({ paperSize, children }: { paperSize: PaperSize; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
   useEffect(() => {
@@ -345,11 +354,11 @@ function PreviewPane({ children }: { children: ReactNode }) {
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(([entry]) => {
       const w = entry.contentRect.width
-      if (w > 0) setScale(Math.min(1, (w - PREVIEW_PADDING_PX) / A4_WIDTH_PX))
+      if (w > 0) setScale(Math.min(1, (w - PREVIEW_PADDING_PX) / PAGE_WIDTH_PX[paperSize]))
     })
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [paperSize])
   return (
     <div ref={ref} data-testid="apercu" style={{ '--preview-scale': scale } as CSSProperties}
       className="cv-preview flex-1 overflow-y-auto overflow-x-hidden bg-slate-200 p-6 print:overflow-visible print:bg-white print:p-0">

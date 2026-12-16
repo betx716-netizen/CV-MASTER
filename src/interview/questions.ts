@@ -12,6 +12,8 @@ export type QuestionField =
   | 'experience.end'
   | 'experience.bullets'
   | 'skills'
+  | 'itTools'
+  | 'softSkills'
   | 'languages'
   | 'interests'
   | 'gate.worked'
@@ -58,6 +60,8 @@ export const questions: Question[] = [
   },
   { id: 'exp-autre', ask: 'Une autre expérience ?', field: 'gate.anotherExperience', yesNo: true, skipIf: (_, g) => g.worked === false },
   { id: 'competences', ask: 'Qu\'est-ce que tu sais faire ?', field: 'skills', placeholder: 'Word, Excel, accueil des clients…' },
+  { id: 'outils', ask: 'Quels logiciels ou outils informatiques tu sais utiliser ?', field: 'itTools', placeholder: 'Word, Excel, Internet, WhatsApp Business…' },
+  { id: 'qualites', ask: 'Quelles sont tes qualités ? (comment tu travailles)', field: 'softSkills', placeholder: 'Sérieux, ponctuel, bon contact…' },
   { id: 'langues', ask: 'Quelles langues tu parles ?', field: 'languages', placeholder: 'Français, Anglais…' },
   { id: 'interets', ask: 'Qu\'est-ce que tu aimes faire quand tu ne travailles pas ?', field: 'interests', placeholder: 'Football, musique…' },
 ]
@@ -150,8 +154,9 @@ export function applyAnswer(cv: CV, q: Question, raw: string, cursor: Cursor): C
     case 'identity.lastName':
     case 'identity.phone':
     case 'identity.city':
+    case 'identity.website':
     case 'identity.title': {
-      const key = q.field.slice('identity.'.length) as 'firstName' | 'lastName' | 'phone' | 'city' | 'title'
+      const key = q.field.slice('identity.'.length) as 'firstName' | 'lastName' | 'phone' | 'city' | 'title' | 'website'
       return { ...cv, identity: { ...cv.identity, [key]: value } }
     }
     case 'education.degree':
@@ -187,6 +192,10 @@ export function applyAnswer(cv: CV, q: Question, raw: string, cursor: Cursor): C
     }
     case 'skills':
       return { ...cv, skills: mergeUnique(cv.skills, splitList(value), (x) => x) }
+    case 'itTools':
+      return { ...cv, itTools: mergeUnique(cv.itTools, splitList(value), (x) => x) }
+    case 'softSkills':
+      return { ...cv, softSkills: mergeUnique(cv.softSkills, splitList(value), (x) => x) }
     case 'interests':
       return { ...cv, interests: mergeUnique(cv.interests, splitList(value), (x) => x) }
     case 'languages':

@@ -15,6 +15,7 @@ const cv: typeof demoCV = {
     ? Array.from({ length: 15 }, (_, i) => ({ ...demoCV.experiences[i % 3], id: `x${i}` }))
     : demoCV.experiences,
 }
+if (params.get('paper') === 'A3') cv.paperSize = 'A3'
 if (params.get('huge') === '1') {
   cv.skills = Array.from({ length: 45 }, (_, i) => `Compétence métier ${i + 1}`)
   cv.languages = Array.from({ length: 8 }, (_, i) => ({ name: `Langue ${i + 1}`, level: 'courant' }))

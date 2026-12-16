@@ -8,6 +8,21 @@ beforeEach(async () => {
   await db.cvs.clear()
 })
 
+describe("cvs : anciens CV", () => {
+  it("un CV enregistré avant les champs Magic CV se charge avec les valeurs par défaut", async () => {
+    const { itTools: _a, softSkills: _b, paperSize: _c, fontScale: _d, ...old } = emptyCV("c1")
+    const { website: _w, ...identity } = old.identity
+    await db.cvs.put({ ...old, identity } as never)
+    const cv = await getCV(old.id)
+    expect(cv?.itTools).toEqual([])
+    expect(cv?.softSkills).toEqual([])
+    expect(cv?.paperSize).toBe("A4")
+    expect(cv?.fontScale).toBe(1)
+    expect(cv?.identity.website).toBe("")
+    expect((await listVersions("c1"))[0].paperSize).toBe("A4")
+  })
+})
+
 describe("cvs", () => {
   it("saveCV puis getCV", async () => {
     const cv = emptyCV("c1")

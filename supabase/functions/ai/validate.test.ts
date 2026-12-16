@@ -116,3 +116,24 @@ describe('prompts', () => {
     expect(() => geminiText({})).toThrow()
   })
 })
+
+describe('parse_text : champs Magic CV optionnels', () => {
+  it('accepte itTools, softSkills et website', () => {
+    const raw = { ...good, identity: { ...good.identity, website: 'linkedin.com/in/awa' }, itTools: ['Excel'], softSkills: ['Sérieuse'] }
+    const r = validateOutput('parse_text', JSON.stringify(raw), source)
+    expect(r.ok).toBe(true)
+    const v = (r as { value: { identity: { website?: string }; itTools?: string[]; softSkills?: string[] } }).value
+    expect(v.identity.website).toBe('linkedin.com/in/awa')
+    expect(v.itTools).toEqual(['Excel'])
+    expect(v.softSkills).toEqual(['Sérieuse'])
+  })
+  it('refuse des itTools qui ne sont pas des textes', () => {
+    expect(validateOutput('parse_text', JSON.stringify({ ...good, itTools: [1] }), source).ok).toBe(false)
+  })
+  it('le gabarit demandé à Gemini mentionne les nouveaux champs', () => {
+    const body = JSON.stringify(buildGeminiBody('parse_text', { text: 'x' }))
+    expect(body).toContain('itTools')
+    expect(body).toContain('softSkills')
+    expect(body).toContain('website')
+  })
+})

@@ -42,6 +42,7 @@ function clean(cv: CV): CV {
       email: c(id.email),
       city: c(id.city),
       photo: id.photo ? id.photo : null,
+      website: c(id.website),
     },
     profile: c(cv.profile),
     experiences: cv.experiences.map((e) => ({
@@ -55,6 +56,8 @@ function clean(cv: CV): CV {
     })),
     education: cv.education.map((e) => ({ ...e, degree: c(e.degree), school: c(e.school), year: c(e.year) })),
     skills: cv.skills.map(c).filter(Boolean),
+    itTools: cv.itTools.map(c).filter(Boolean),
+    softSkills: cv.softSkills.map(c).filter(Boolean),
     languages: cv.languages.map((l) => ({ name: c(l.name), level: c(l.level) })).filter((l) => l.name),
     interests: cv.interests.map(c).filter(Boolean),
   }
@@ -262,17 +265,19 @@ function BlockView({ block }: { block: CvBlock }) {
 type PageProps = {
   def: TemplateDef
   accent: string
+  paper: 'A4' | 'A3'
+  fontScale: number
   main: CvBlock[]
   side: CvBlock[] | null
   scale?: number
 }
 
-function Page({ def, accent, main, side, scale = 1 }: PageProps) {
-  const style = { '--accent': accent } as CSSProperties
+function Page({ def, accent, paper, fontScale, main, side, scale = 1 }: PageProps) {
+  const style = { '--accent': accent, '--font-scale': fontScale } as CSSProperties
   const innerStyle: CSSProperties | undefined =
     scale < 1 ? { transform: `scale(${scale})`, transformOrigin: 'top left', width: `${100 / scale}%` } : undefined
   return (
-    <section className={`a4-page tpl-${def.meta.id}`} data-layout={def.layout} style={style}>
+    <section className={`a4-page paper-${paper.toLowerCase()} tpl-${def.meta.id}`} data-layout={def.layout} data-paper={paper} style={style}>
       <div className="page-main">
         <div className="page-main-inner" style={innerStyle}>
           {main.map((b) => (
@@ -354,14 +359,14 @@ export function CvDocument({ cv: rawCv, fitOnePage = false, measure = domMeasure
     <div className="cv-document">
       <style>{def.css}</style>
       <div className="cv-measure" data-measure aria-hidden="true" ref={measureRef}>
-        <Page def={def} accent={cv.accentColor} main={blocks.main} side={withSide ? blocks.side : null} />
+        <Page def={def} accent={cv.accentColor} paper={cv.paperSize} fontScale={cv.fontScale} main={blocks.main} side={withSide ? blocks.side : null} />
       </div>
       {layout &&
         Array.from({ length: pageCount }, (_, i) => (
           <Page
             key={i}
             def={def}
-            accent={cv.accentColor}
+            accent={cv.accentColor} paper={cv.paperSize} fontScale={cv.fontScale}
             main={pick(layout.pages[i])}
             side={withSide ? pick(layout.sidePages[i]) : null}
             scale={layout.scale}

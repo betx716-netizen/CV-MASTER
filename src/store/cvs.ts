@@ -1,16 +1,17 @@
-import type { CV } from "../domain/cv"
+import { normalizeCV, type CV } from "../domain/cv"
 import { db } from "./db"
 
 export async function saveCV(cv: CV): Promise<void> {
   await db.cvs.put(cv)
 }
 
-export function getCV(id: string): Promise<CV | undefined> {
-  return db.cvs.get(id)
+export async function getCV(id: string): Promise<CV | undefined> {
+  const cv = await db.cvs.get(id)
+  return cv && normalizeCV(cv)
 }
 
 export async function listVersions(clientId: string): Promise<CV[]> {
-  const all = await db.cvs.where("clientId").equals(clientId).toArray()
+  const all = (await db.cvs.where("clientId").equals(clientId).toArray()).map(normalizeCV)
   return all.sort((a, b) => a.version - b.version)
 }
 
@@ -20,7 +21,7 @@ export async function createVersion(from: CV, label: string): Promise<CV> {
   const siblings = await db.cvs.where("clientId").equals(from.clientId).toArray()
   const version = Math.max(from.version, ...siblings.map((c) => c.version)) + 1
   const next: CV = {
-    ...structuredClone(from),
+    ...structuredClone(normalizeCV(from)),
     id: crypto.randomUUID(),
     version,
     parentId: from.id,

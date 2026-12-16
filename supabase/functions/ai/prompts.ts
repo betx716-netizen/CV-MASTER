@@ -7,7 +7,7 @@ const RULES = `Règles absolues :
 - N'invente JAMAIS d'expérience, d'entreprise, d'école, de diplôme ni de compétence. Recopie les noms tels qu'ils apparaissent dans la source.
 - Si une information est absente, laisse la chaîne vide ("") ou la liste vide ([]).`
 
-const CV_SHAPE = `{"identity":{"firstName":"","lastName":"","title":"","phone":"","email":"","city":""},"profile":"","experiences":[{"role":"","company":"","city":"","start":"AAAA","end":"AAAA ou null si en cours","bullets":[""]}],"education":[{"degree":"","school":"","year":""}],"skills":[""],"languages":[{"name":"","level":""}],"interests":[""]}`
+const CV_SHAPE = `{"identity":{"firstName":"","lastName":"","title":"","phone":"","email":"","city":"","website":""},"profile":"","experiences":[{"role":"","company":"","city":"","start":"AAAA","end":"AAAA ou null si en cours","bullets":[""]}],"education":[{"degree":"","school":"","year":""}],"skills":[""],"itTools":[""],"softSkills":[""],"languages":[{"name":"","level":""}],"interests":[""]}`
 
 export type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } }
 export type GeminiBody = {
