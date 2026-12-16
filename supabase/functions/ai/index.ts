@@ -2,6 +2,8 @@
 // La clé Gemini (GEMINI_API_KEY) et la clé service role n'existent qu'ici, en secrets.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { decide, runAfterConsume, parseAiRequest, rejected, todayUtc, type AiAction } from './quota.ts'
+import { buildGeminiBody, geminiText, sourceText } from './prompts.ts'
+import { validateOutput } from './validate.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -11,9 +13,18 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-/** Appel Gemini : rempli à la tâche 8. */
-export async function callGemini(_action: AiAction, _input: unknown): Promise<unknown> {
-  throw new Error('not implemented')
+/** Appel Gemini (generateContent, JSON strict). Lève si la réponse est absente ou invalide : runAfterConsume rend alors l'unité. */
+export async function callGemini(action: AiAction, input: unknown): Promise<unknown> {
+  const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash'
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY')! },
+    body: JSON.stringify(buildGeminiBody(action, input)),
+  })
+  if (!res.ok) throw new Error(`gemini ${res.status}`)
+  const checked = validateOutput(action, geminiText(await res.json()), sourceText(action, input))
+  if (!checked.ok) throw new Error(checked.error)
+  return checked.value
 }
 
 Deno.serve(async (req) => {

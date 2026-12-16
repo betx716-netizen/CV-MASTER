@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyCV } from '../domain/cv'
 import { getCV, saveCV } from '../store/cvs'
@@ -13,7 +13,7 @@ beforeEach(async () => {
   await db.cvs.clear()
 })
 
-async function start(onDone = vi.fn(), onRephrase?: () => void) {
+async function start(onDone = vi.fn(), onRephrase?: (text: string) => void) {
   const cv = emptyCV('c1')
   await saveCV(cv)
   render(<Interview cvId={cv.id} onDone={onDone} onRephrase={onRephrase} />)
@@ -109,6 +109,20 @@ describe('Interview', () => {
     expect(on.disabled).toBe(false)
     fireEvent.click(on)
     expect(spy).toHaveBeenCalled()
+  })
+
+  it('« Rendre pro » remplace la réponse par le texte reformulé, ou affiche le message en gardant la saisie', async () => {
+    const replies = [{ text: 'Gestion rigoureuse de la caisse' }, { message: "L'IA n'a pas compris, vérifiez le texte" }]
+    const spy = vi.fn(async (_t: string) => replies.shift()!)
+    await start(vi.fn(), spy)
+    const box = screen.getByRole('textbox') as HTMLInputElement
+    fireEvent.change(box, { target: { value: 'je tient la caisse' } })
+    fireEvent.click(screen.getByRole('button', { name: /rendre pro/i }))
+    await waitFor(() => expect(box.value).toBe('Gestion rigoureuse de la caisse'))
+    expect(spy).toHaveBeenCalledWith('je tient la caisse')
+    fireEvent.click(screen.getByRole('button', { name: /rendre pro/i }))
+    await screen.findByText("L'IA n'a pas compris, vérifiez le texte")
+    expect(box.value).toBe('Gestion rigoureuse de la caisse')
   })
 
   it('année invalide : « Non » est refusé avec une aide, « Non, en 2022 » donne 2022, « toujours » donne end = null', async () => {

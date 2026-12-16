@@ -6,9 +6,13 @@ import { applyAnswer, checkAnswer, isNo, questions, type Cursor, type Gates } fr
 type Props = {
   cvId: string
   onDone: () => void
-  /** Branché par la tâche 8 (IA). Sans lui, le bouton « Rendre pro » reste désactivé. */
-  onRephrase?: () => void
+  /** Reformule la réponse en cours. Sans lui, le bouton « Rendre pro » reste désactivé. */
+  onRephrase?: (text: string) => Promise<RephraseReply> | void
 }
+
+/** Texte reformulé à mettre dans le champ, ou message à afficher (la saisie est gardée). */
+export type RephraseReply = { text: string } | { message: string }
+
 
 const newCursor = (): Cursor => ({ experienceId: crypto.randomUUID(), educationId: crypto.randomUUID() })
 
@@ -55,6 +59,19 @@ export function Interview({ cvId, onDone, onRephrase }: Props) {
       if (!questions[i].skipIf?.(latest.current!, gates.current)) return i
     }
     return -1
+  }
+
+  const rephrase = async () => {
+    if (!onRephrase || busy.current) return
+    busy.current = true
+    try {
+      const reply = await onRephrase(value)
+      if (!reply) return
+      if ('text' in reply) setValue(reply.text)
+      else setHint(reply.message)
+    } finally {
+      busy.current = false
+    }
   }
 
   const submit = async (raw: string) => {
@@ -135,7 +152,7 @@ export function Interview({ cvId, onDone, onRephrase }: Props) {
             type="button"
             disabled={!onRephrase}
             title={onRephrase ? undefined : "Disponible avec l'IA (bientôt)"}
-            onClick={onRephrase}
+            onClick={() => void rephrase()}
             className={`${btn} ml-auto border border-slate-300 bg-white text-slate-800 enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400`}
           >
             Rendre pro

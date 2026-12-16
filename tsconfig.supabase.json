@@ -12,5 +12,5 @@
     "noEmit": true,
     "strict": true
   },
-  "include": ["supabase/**/*.test.ts", "supabase/functions/ai/quota.ts"]
+  "include": ["supabase/**/*.test.ts", "supabase/functions/ai/quota.ts", "supabase/functions/ai/validate.ts", "supabase/functions/ai/prompts.ts"]
 }

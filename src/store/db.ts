@@ -16,6 +16,8 @@ export type AiJob = {
   payload: unknown
   cvId: string
   status: "pending" | "done" | "failed"
+  /** Résultat IA d'un travail traité depuis la file (hors fusion CV). */
+  result?: unknown
   createdAt: string
 }
 
