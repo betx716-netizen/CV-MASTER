@@ -11,8 +11,8 @@ export function LanguagesSection({ items, onChange, onAdd }: Props) {
       <div className="flex flex-col gap-2">
         {items.map((x, i) => (
           <div key={i} className="flex items-end gap-2">
-            <Field label="Langue" value={x.name} onChange={(v) => update(i, { name: v })} focusId={`langues-${i}`} className="flex-1" />
-            <Field label="Niveau" value={x.level} onChange={(v) => update(i, { level: v })} placeholder="Courant" className="flex-1" />
+            <Field label="Langue" path={`languages.${i}.name`} value={x.name} onChange={(v) => update(i, { name: v })} focusId={`langues-${i}`} className="flex-1" />
+            <Field label="Niveau" path={`languages.${i}.level`} value={x.level} onChange={(v) => update(i, { level: v })} placeholder="Courant" className="flex-1" />
             <RemoveButton label="Supprimer cette langue" onClick={() => onChange(items.filter((_, j) => j !== i))} />
           </div>
         ))}

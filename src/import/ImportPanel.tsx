@@ -5,9 +5,10 @@ import type { AiAction } from '../domain/ai'
 import type { CV } from '../domain/cv'
 import { cleanText } from '../domain/sanitize'
 import { getCV, saveCV } from '../store/cvs'
-import { changedValues } from './changed'
+import { changedPaths } from './changed'
 import { ExtractError, extractText } from './extract'
 import { prepareImage } from './image'
+import { MSG_NO_WEBCAM, WebcamCapture } from './WebcamCapture'
 import { isDictationSupported, MSG_NO_DICTATION, startDictation, type Dictation } from './voice'
 
 export const MSG_QUEUED = 'En attente de connexion — le CV sera rempli automatiquement'
@@ -44,6 +45,7 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
   const [banner, setBanner] = useState<Banner | null>(null)
   const [busy, setBusy] = useState(false)
   const [listening, setListening] = useState(false)
+  const [camera, setCamera] = useState(false)
   const dictation = useRef<Dictation | null>(null)
   const alive = useRef(true)
 
@@ -73,7 +75,7 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
         if (!before) return fail('CV introuvable')
         const after: CV = { ...mergeParsed(before, out.result as Partial<CV>), updatedAt: new Date().toISOString() }
         await saveCV(after)
-        if (alive.current) onImported(changedValues(before, after))
+        if (alive.current) onImported(changedPaths(before, after))
       } else if (alive.current) {
         if (out.kind === 'queued') setBanner({ tone: 'info', text: MSG_QUEUED })
         else if (out.kind === 'quota') fail(MSG_QUOTA)
@@ -120,8 +122,10 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
   const toggleDictation = () => {
     if (listening) return dictation.current?.stop()
     setBanner(null)
+    // Le texte déjà présent (dicté avant ou corrigé à la main) est conservé : on ajoute à la suite.
+    const base = spoken.replace(/\s+$/, '')
     const d = startDictation({
-      onText: (t) => setSpoken(t),
+      onText: (t) => setSpoken(t ? (base ? `${base} ${t}` : t) : spoken),
       onEnd: () => alive.current && setListening(false),
       onError: (m) => alive.current && fail(m),
     })
@@ -178,6 +182,24 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
                   }
                 }} />
             </label>
+            {camera ? (
+              <WebcamCapture
+                onCancel={() => setCamera(false)}
+                onUnavailable={() => {
+                  setCamera(false)
+                  fail(MSG_NO_WEBCAM)
+                }}
+                onCapture={(f) => {
+                  setCamera(false)
+                  setPhoto(f)
+                  void sendPhoto(f)
+                }}
+              />
+            ) : (
+              <button type="button" className={`${btn} self-start`} disabled={busy} onClick={() => { setBanner(null); setCamera(true) }}>
+                Prendre une photo
+              </button>
+            )}
             {photo && !busy && banner?.tone === 'error' && <button type="button" className={btn} onClick={() => void sendPhoto(photo)}>Réessayer</button>}
             {busy && <p className="text-sm text-slate-600">Analyse en cours…</p>}
           </>
@@ -207,7 +229,7 @@ export function ImportPanel({ cvId, onImported, onBack }: Props) {
               <button type="button" className={btn} onClick={toggleDictation} aria-pressed={listening}>
                 {listening ? 'Arrêter la dictée' : 'Démarrer la dictée'}
               </button>
-              <textarea aria-label="Texte dicté" className={area} value={spoken} onChange={(e) => setSpoken(e.target.value)}
+              <textarea aria-label="Texte dicté" className={area} value={spoken} readOnly={listening} onChange={(e) => setSpoken(e.target.value)}
                 placeholder="Le texte dicté apparaît ici, vous pouvez le corriger" />
               <Action disabled={busy || listening} onClick={() => void sendText(spoken)} busy={busy} />
             </>

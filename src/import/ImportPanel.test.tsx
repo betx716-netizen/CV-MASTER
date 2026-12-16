@@ -8,6 +8,7 @@ import { db } from '../store/db'
 import { getCV, saveCV } from '../store/cvs'
 import { runAi, type AiOutcome } from '../ai/client'
 import { ImportPanel, MSG_QUEUED, MSG_QUOTA } from './ImportPanel'
+import { MSG_NO_WEBCAM } from './WebcamCapture'
 import { MSG_NO_DICTATION } from './voice'
 
 vi.mock('../ai/client', () => ({ runAi: vi.fn() }))
@@ -89,7 +90,7 @@ describe('ImportPanel – Coller', () => {
     expect(saved?.identity.firstName).toBe('Awa') // saisie jamais écrasée
     expect(saved?.identity.lastName).toBe('Koné')
     expect(saved?.skills).toEqual(['Excel'])
-    expect(onImported.mock.calls[0][0].sort()).toEqual(['Excel', 'Koné'])
+    expect(onImported.mock.calls[0][0].sort()).toEqual(['identity.lastName', 'skills.0'])
   })
 
   it('texte vide : rien n\'est envoyé', async () => {
@@ -178,5 +179,100 @@ describe('ImportPanel – Dictée', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Arrêter la dictée' }))
     analyse()
     await waitFor(() => expect(ai).toHaveBeenCalledWith('parse_text', { text: 'Je suis Awa Koné comptable' }, cvId))
+  })
+
+  it('relancer la dictée ajoute à la suite du texte existant (corrections manuelles conservées)', async () => {
+    const made: FakeRecognition[] = []
+    vi.stubGlobal('webkitSpeechRecognition', class extends FakeRecognition {
+      constructor() {
+        super()
+        made.push(this)
+      }
+    })
+    setup()
+    fireEvent.click(screen.getByRole('tab', { name: 'Dictée' }))
+    const box = screen.getByLabelText('Texte dicté') as HTMLTextAreaElement
+    fireEvent.change(box, { target: { value: 'Awa Koné, comptable' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Démarrer la dictée' }))
+    act(() => made[0].onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'Licence en commerce' } }] }))
+    expect(box.value).toBe('Awa Koné, comptable Licence en commerce')
+    fireEvent.click(screen.getByRole('button', { name: 'Arrêter la dictée' }))
+    fireEvent.change(box, { target: { value: box.value + ' (IUPA)' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Démarrer la dictée' }))
+    act(() => made[1].onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'Excel' } }] }))
+    expect(box.value).toBe('Awa Koné, comptable Licence en commerce (IUPA) Excel')
+  })
+})
+
+describe('ImportPanel – Webcam', () => {
+  const track = { stop: vi.fn() }
+  const stream = { getTracks: () => [track] } as unknown as MediaStream
+  const mockCamera = (impl: () => Promise<MediaStream>) => {
+    const getUserMedia = vi.fn(impl)
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+    return getUserMedia
+  }
+  beforeEach(() => {
+    track.stop.mockClear()
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D)
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => cb(new Blob(['jpg'], { type: 'image/jpeg' })))
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    Reflect.deleteProperty(navigator, 'mediaDevices')
+  })
+  const openCamera = async () => {
+    setup()
+    fireEvent.click(screen.getByRole('tab', { name: 'Photo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Prendre une photo' }))
+    return screen.findByLabelText('Aperçu de la webcam') as Promise<HTMLVideoElement>
+  }
+
+  it('Capturer : image envoyée à parse_image via prepareImage, caméra coupée', async () => {
+    reply({ kind: 'queued' })
+    mockCamera(async () => stream)
+    const video = await openCamera()
+    Object.defineProperty(video, 'videoWidth', { value: 640 })
+    Object.defineProperty(video, 'videoHeight', { value: 480 })
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Capturer' }) as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Capturer' }))
+    await waitFor(() => expect(ai).toHaveBeenCalledWith('parse_image', { image: 'QUJD', mimeType: 'image/jpeg' }, cvId))
+    expect(track.stop).toHaveBeenCalled()
+    expect(screen.queryByLabelText('Aperçu de la webcam')).toBeNull()
+  })
+
+  it('Annuler coupe la caméra', async () => {
+    mockCamera(async () => stream)
+    await openCamera()
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Capturer' }) as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(track.stop).toHaveBeenCalled()
+    expect(ai).not.toHaveBeenCalled()
+  })
+
+  it('quitter l\'écran coupe la caméra', async () => {
+    mockCamera(async () => stream)
+    await openCamera()
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Capturer' }) as HTMLButtonElement).disabled).toBe(false))
+    cleanup()
+    expect(track.stop).toHaveBeenCalled()
+  })
+
+  it('permission refusée : message en français et sélecteur de fichier conservé', async () => {
+    mockCamera(async () => Promise.reject(new DOMException('denied', 'NotAllowedError')))
+    setup()
+    fireEvent.click(screen.getByRole('tab', { name: 'Photo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Prendre une photo' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(MSG_NO_WEBCAM)
+    expect(MSG_NO_WEBCAM).toBe('Aucune webcam disponible — choisissez un fichier')
+    expect(screen.getByLabelText('Photo du CV')).toBeTruthy()
+  })
+
+  it('pas de caméra du tout : même message', async () => {
+    setup()
+    fireEvent.click(screen.getByRole('tab', { name: 'Photo' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Prendre une photo' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(MSG_NO_WEBCAM)
   })
 })

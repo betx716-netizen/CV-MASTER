@@ -4,6 +4,7 @@ import { exportPdf } from '../export/exportPdf'
 import { getCV, saveCV } from '../store/cvs'
 import { SECTION_TITLES, type TitledSection } from '../templates/ats'
 import { CvDocument } from '../templates/CvDocument'
+import { HighlightContext } from './sections/Field'
 import { EducationSection } from './sections/EducationSection'
 import { ExperienceSection } from './sections/ExperienceSection'
 import { IdentitySection } from './sections/IdentitySection'
@@ -176,19 +177,14 @@ export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
 
   const preview = useDeferredValue(cv)
   const loaded = cv !== null && preview !== null // le formulaire n'est affiché que dans ce cas
-  // Champs remplis par un import : classe CSS pendant ~5 s (comparaison sur la valeur affichée).
+  // Champs remplis par un import : surbrillance ~5 s (chemins des champs, voir import/changed.ts).
+  const [active, setActive] = useState<ReadonlySet<string>>(() => new Set(highlight))
   useEffect(() => {
     if (!loaded || !highlight?.length) return
-    const wanted = new Set(highlight)
-    const marked = [...(formRef.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea') ?? [])].filter((el) => wanted.has(el.value))
-    marked.forEach((el) => el.classList.add('field-imported'))
-    const t = setTimeout(() => marked.forEach((el) => el.classList.remove('field-imported')), HIGHLIGHT_MS)
-    return () => {
-      clearTimeout(t)
-      marked.forEach((el) => el.classList.remove('field-imported'))
-    }
+    setActive(new Set(highlight))
+    const t = setTimeout(() => setActive(new Set()), HIGHLIGHT_MS)
+    return () => clearTimeout(t)
   }, [loaded, highlight])
-
 
   if (missing) return <p className="p-8 text-slate-600">CV introuvable.</p>
   if (!cv || !preview) return <p className="p-8 text-slate-500">Chargement…</p>
@@ -237,6 +233,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
+        <HighlightContext.Provider value={active}>
         <div ref={formRef} onFocus={onFocus} className="no-print flex w-[46%] min-w-[420px] flex-col gap-3 overflow-y-auto p-4">
           <IdentitySection value={cv.identity} onChange={(identity) => update((c) => ({ ...c, identity }))} />
           <ProfileSection value={cv.profile} onChange={(profile) => update((c) => ({ ...c, profile }))} />
@@ -253,6 +250,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, highlight }: Props) {
             Raccourcis : Alt+1 à 6 = rubriques · Ctrl+Entrée = ajouter · Ctrl+P = imprimer · Ctrl+S = PDF
           </p>
         </div>
+        </HighlightContext.Provider>
         <PreviewPane>
           <CvDocument cv={preview} fitOnePage={fitOnePage} />
         </PreviewPane>

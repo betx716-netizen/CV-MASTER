@@ -11,9 +11,9 @@ export function EducationSection({ items, onChange, onAdd }: Props) {
       <div className="flex flex-col gap-2">
         {items.map((x, i) => (
           <div key={x.id} className="flex items-end gap-2">
-            <Field label="Diplôme" value={x.degree} onChange={(v) => update(i, { degree: v })} focusId={x.id} className="flex-[2]" />
-            <Field label="École" value={x.school} onChange={(v) => update(i, { school: v })} className="flex-[2]" />
-            <Field label="Année" value={x.year} onChange={(v) => update(i, { year: v })} className="flex-1" />
+            <Field label="Diplôme" path={`education.${x.id}.degree`} value={x.degree} onChange={(v) => update(i, { degree: v })} focusId={x.id} className="flex-[2]" />
+            <Field label="École" path={`education.${x.id}.school`} value={x.school} onChange={(v) => update(i, { school: v })} className="flex-[2]" />
+            <Field label="Année" path={`education.${x.id}.year`} value={x.year} onChange={(v) => update(i, { year: v })} className="flex-1" />
             <RemoveButton label="Supprimer cette formation" onClick={() => onChange(items.filter((_, j) => j !== i))} />
           </div>
         ))}

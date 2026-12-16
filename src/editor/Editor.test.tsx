@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { emptyCV } from '../domain/cv'
 import { db } from '../store/db'
 import { getCV, saveCV } from '../store/cvs'
-import { Editor } from './Editor'
+import { Editor, HIGHLIGHT_MS } from './Editor'
 import * as pdf from '../export/exportPdf'
 import * as cvs from '../store/cvs'
 
@@ -169,13 +169,31 @@ describe('Editor – import', () => {
     expect(onImport).toHaveBeenCalledTimes(1)
   })
 
-  it('les champs remplis par l\'import sont surlignés ~5 s puis redeviennent normaux', async () => {
+  it('surbrillance par chemin : le champ Missions s\'allume avec 2 puces, puis plus rien après 5 s', async () => {
     const cv = emptyCV('c1')
-    await saveCV({ ...cv, identity: { ...cv.identity, firstName: 'Awa', lastName: 'Koné' } })
-    render(<Editor cvId={cv.id} highlight={['Koné']} />)
+    await saveCV({
+      ...cv,
+      identity: { ...cv.identity, firstName: 'Awa', lastName: 'Koné' },
+      experiences: [{ id: 'e1', role: 'Comptable', company: 'BLS', city: '', start: '2024', end: null, bullets: ['Factures', 'Caisse'] }],
+    })
+    // On capte le minuteur de 5 s pour le déclencher à la main (les autres restent réels).
+    const fiveSeconds: Array<() => void> = []
+    const real = globalThis.setTimeout
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...rest: unknown[]) => {
+      if (ms === HIGHLIGHT_MS) return fiveSeconds.push(fn) as unknown as ReturnType<typeof setTimeout>
+      return real(fn, ms, ...rest)
+    }) as typeof setTimeout)
+    render(<Editor cvId={cv.id} highlight={['identity.lastName', 'experiences.e1.bullets']} />)
     const last = (await screen.findByLabelText('Nom')) as HTMLInputElement
+    const missions = screen.getByLabelText('Missions (une par ligne)') as HTMLTextAreaElement
+    expect(missions.value).toBe('Factures\nCaisse')
     await waitFor(() => expect(last.classList.contains('field-imported')).toBe(true))
+    expect(missions.classList.contains('field-imported')).toBe(true)
     expect((screen.getByLabelText('Prénom') as HTMLInputElement).classList.contains('field-imported')).toBe(false)
-    await waitFor(() => expect(last.classList.contains('field-imported')).toBe(false), { timeout: 6000 })
-  }, 10000)
+    expect((screen.getByLabelText('Poste') as HTMLInputElement).classList.contains('field-imported')).toBe(false)
+    expect(fiveSeconds).toHaveLength(1)
+    act(() => fiveSeconds.forEach((f) => f()))
+    expect(last.classList.contains('field-imported')).toBe(false)
+    expect(missions.classList.contains('field-imported')).toBe(false)
+  })
 })
