@@ -2,7 +2,7 @@
 // La clé Gemini (GEMINI_API_KEY) et la clé service role n'existent qu'ici, en secrets.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { decide, runAfterConsume, parseAiRequest, rejected, todayUtc, type AiAction } from './quota.ts'
-import { buildGeminiBody, geminiText, offerText, sourceText } from './prompts.ts'
+import { buildGeminiBody, geminiText, offerText, originalCv, sourceText } from './prompts.ts'
 import { validateOutput } from './validate.ts'
 
 const CORS = {
@@ -22,7 +22,7 @@ export async function callGemini(action: AiAction, input: unknown): Promise<unkn
     body: JSON.stringify(buildGeminiBody(action, input)),
   })
   if (!res.ok) throw new Error(`gemini ${res.status}`)
-  const checked = validateOutput(action, geminiText(await res.json()), sourceText(action, input), offerText(action, input))
+  const checked = validateOutput(action, geminiText(await res.json()), sourceText(action, input), offerText(action, input), originalCv(action, input))
   if (!checked.ok) throw new Error(checked.error)
   return checked.value
 }

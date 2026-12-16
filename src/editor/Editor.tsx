@@ -199,7 +199,7 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
   /** Enregistre la saisie en cours avant que l'IA relise le CV en base. */
   const openTailor = useCallback(async () => {
     await flush()
-    if (mounted.current) setTailoring(true)
+    if (mounted.current && !unsaved.current) setTailoring(true) // échec d'enregistrement : le message reste affiché, pas d'IA sur un CV périmé
   }, [flush])
 
   const preview = useDeferredValue(cv)

@@ -35,6 +35,11 @@ export function sourceText(action: AiAction, input: unknown): string {
 }
 
 /** Texte de l'offre d'emploi (tailor_to_offer) : les mots-clés renvoyés doivent en provenir. */
+/** CV d'origine envoyé avec la demande tailor_to_offer (référence de l'anti-invention). */
+export function originalCv(action: AiAction, input: unknown): unknown {
+  return action === 'tailor_to_offer' ? asObj(input).cv : undefined
+}
+
 export function offerText(action: AiAction, input: unknown): string {
   return action === 'tailor_to_offer' ? asStr(asObj(input).offer) : ''
 }
@@ -70,7 +75,7 @@ export function buildGeminiBody(action: AiAction, input: unknown): GeminiBody {
       const offer = asStr(i.offer)
       if (!offer.trim() || !i.cv) throw new Error('missing offer or cv')
       parts = [{
-        text: `${RULES}\n\nAdapte ce CV à l'offre. 1) Relève les mots-clés importants de l'offre (compétences, outils, métiers, 15 maximum), recopiés tels qu'ils apparaissent dans l'offre. 2) Réécris le profil (3 phrases maximum) en reprenant ces mots-clés UNIQUEMENT s'ils correspondent à ce que le CV montre déjà. 3) Choisis puis ordonne les compétences les plus pertinentes PARMI celles du CV uniquement. Renvoie {"keywords":[""],"cv":{"profile":"","skills":[""]}}.\n\nCV :\n${JSON.stringify(i.cv)}\n\nOffre :\n"""${offer}"""`,
+        text: `${RULES}\n\nAdapte ce CV à l'offre. 1) Relève les mots-clés importants de l'offre (compétences, outils, métiers, 15 maximum), recopiés tels qu'ils apparaissent dans l'offre. 2) Réécris le profil (3 phrases maximum) et les puces d'expérience en intégrant ces mots-clés UNIQUEMENT s'ils correspondent à ce que le CV montre déjà ; ne rajoute aucun fait, outil ou compétence absent du CV. 3) Ordonne les compétences PARMI celles du CV uniquement. Pour les expériences, renvoie seulement l'id et les puces réécrites (jamais plus de puces qu'à l'origine ; poste, entreprise et dates inchangés). Renvoie {"keywords":[""],"cv":{"profile":"","skills":[""],"experiences":[{"id":"","bullets":[""]}]}}.\n\nCV :\n${JSON.stringify(i.cv)}\n\nOffre :\n"""${offer}"""`,
       }]
       break
     }

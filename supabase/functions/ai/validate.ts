@@ -14,7 +14,8 @@ export type ParsedCv = {
   interests: string[]
 }
 export type RephraseOutput = { text: string }
-export type TailorOutput = { keywords: string[]; cv: { profile: string; skills: string[] } }
+export type TailorExperience = { id: string; bullets: string[] }
+export type TailorOutput = { keywords: string[]; cv: { profile: string; skills: string[]; experiences: TailorExperience[] } }
 
 export type Validation = { ok: true; value: unknown } | { ok: false; error: string }
 
@@ -32,6 +33,20 @@ export function normalize(s: string): string {
 export function inSource(value: string, source: string): boolean {
   const v = normalize(value)
   return v === '' || ` ${normalize(source)} `.includes(` ${v} `)
+}
+
+const STOP = new Set(['avec', 'pour', 'dans', 'vous', 'nous', 'leur', 'leurs', 'cette', 'cela', 'sont', 'etre', 'avoir', 'plus', 'tout', 'tous', 'aussi', 'sans', 'chez', 'entre', 'dont', 'mais', 'donc', 'ainsi', 'votre', 'notre', 'sera', 'ainsi', 'fait', 'faire', 'poste', 'offre', 'recherche', 'cherchons', 'recherchons'])
+
+/** Mots significatifs (4 lettres et plus) d'un texte, normalisés, hors mots vides. */
+function offerTokens(text: string): string[] {
+  return normalize(text).split(' ').filter((w) => w.length >= 4 && !STOP.has(w))
+}
+
+function allStrings(x: unknown): string[] {
+  if (isStr(x)) return [x]
+  if (Array.isArray(x)) return x.flatMap(allStrings)
+  if (isObj(x)) return Object.values(x).flatMap(allStrings)
+  return []
 }
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -95,8 +110,9 @@ function parseCvShape(raw: unknown): ParsedCv | string {
  * Valide la sortie brute de Gemini (texte JSON ou objet déjà parsé).
  * `source` est le texte fourni par l'opérateur ; vide pour parse_image (rien à comparer).
  * `offer` : texte de l'offre, d'où doivent venir les mots-clés de tailor_to_offer.
+ * `originalCv` : CV d'origine (tailor_to_offer), référence pour les puces et l'anti-invention.
  */
-export function validateOutput(action: AiAction, raw: unknown, source: string, offer = ''): Validation {
+export function validateOutput(action: AiAction, raw: unknown, source: string, offer = '', originalCv: unknown = undefined): Validation {
   let data: unknown = raw
   if (isStr(raw)) {
     try {
@@ -128,10 +144,38 @@ export function validateOutput(action: AiAction, raw: unknown, source: string, o
       if (!isObj(data) || !strArr(data.keywords) || !isObj(cv) || !isStr(cv.profile) || !strArr(cv.skills)) return { ok: false, error: 'schema: tailor' }
       // Adapter = choisir et ordonner les compétences existantes, jamais en ajouter.
       for (const s of cv.skills) if (!inSource(s, source)) return { ok: false, error: `invented skill: ${s}` }
-      // Mots-clés : seulement ceux de l'offre (ils ne servent qu'au score, jamais ajoutés au CV).
+      // Mots-clés : seulement ceux de l'offre.
       const keywords = data.keywords.filter((k) => k.trim() !== '' && inSource(k, offer))
       if (keywords.length === 0) return { ok: false, error: 'no keyword from offer' }
-      return { ok: true, value: { keywords, cv: { profile: cv.profile, skills: cv.skills } } satisfies TailorOutput }
+      const orig = isObj(originalCv) ? originalCv : {}
+      const origExps = (Array.isArray(orig.experiences) ? orig.experiences : []).filter(isObj)
+      const rawExps = cv.experiences === undefined ? [] : cv.experiences
+      if (!Array.isArray(rawExps)) return { ok: false, error: 'schema: experiences' }
+      // Termes de l'offre : mots-clés renvoyés + mots de l'offre ; ils ne peuvent entrer dans un texte que s'ils figurent déjà dans le CV.
+      const terms = [...new Set([...keywords.map(normalize), ...offerTokens(offer)])].filter(Boolean)
+      const cvAll = normalize(allStrings(orig).join(' '))
+      const invented = (text: string) => {
+        const t = ` ${normalize(text)} `
+        return terms.some((term) => t.includes(` ${term} `) && !` ${cvAll} `.includes(` ${term} `))
+      }
+      const origProfile = isStr(orig.profile) ? orig.profile : ''
+      const profile = invented(cv.profile) ? origProfile : cv.profile
+      const experiences: TailorExperience[] = []
+      const seen = new Set<string>()
+      for (const e of rawExps) {
+        if (!isObj(e) || !isStr(e.id) || !strArr(e.bullets) || seen.has(e.id)) return { ok: false, error: 'schema: experience' }
+        seen.add(e.id)
+        const o = origExps.find((x) => x.id === e.id)
+        if (!o) return { ok: false, error: `unknown experience: ${e.id}` }
+        // Rôle, entreprise, ville et dates ne bougent jamais.
+        for (const k of ['role', 'company', 'city', 'start', 'end'] as const)
+          if (e[k] !== undefined && e[k] !== o[k]) return { ok: false, error: `experience field changed: ${k}` }
+        const origBullets = Array.isArray(o.bullets) ? o.bullets : []
+        if (e.bullets.length > origBullets.length) return { ok: false, error: 'experience: more bullets' }
+        if (e.bullets.some(invented)) continue // réécriture écartée : l'expérience garde ses puces d'origine
+        experiences.push({ id: e.id, bullets: e.bullets })
+      }
+      return { ok: true, value: { keywords, cv: { profile, skills: cv.skills, experiences } } satisfies TailorOutput }
     }
   }
 }

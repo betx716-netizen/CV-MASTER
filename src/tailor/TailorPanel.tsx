@@ -7,6 +7,7 @@ import { matchScore } from './score'
 export const MSG_QUEUED = 'En attente de connexion — la version adaptée sera créée automatiquement'
 export const MSG_QUOTA = "IA épuisée pour aujourd'hui, reprise demain"
 const MSG_NOT_UNDERSTOOD = "L'IA n'a pas compris, vérifiez le texte"
+export const MSG_SAVE_FAILED = "Erreur d'enregistrement de la version"
 const MSG_EMPTY = "Collez d'abord le texte de l'offre d'emploi"
 
 type Outcome =
@@ -46,7 +47,12 @@ export function TailorPanel({ cvId, onOpen, onClose }: Props) {
       const tailored = parseTailorResult(out.result)
       if (!tailored) return setOutcome({ kind: 'error', text: MSG_NOT_UNDERSTOOD })
       const adapted = applyTailor(cv, tailored)
-      const version = await createVersion(adapted, tailorLabel(label))
+      let version
+      try {
+        version = await createVersion(adapted, tailorLabel(label))
+      } catch {
+        return setOutcome({ kind: 'error', text: MSG_SAVE_FAILED })
+      }
       setOutcome({
         kind: 'done',
         versionId: version.id,
@@ -77,7 +83,7 @@ export function TailorPanel({ cvId, onOpen, onClose }: Props) {
         Texte de l'offre
         <textarea value={offer} onChange={(e) => setOffer(e.target.value)} placeholder="Collez ici l'annonce complète" className={`${field} h-48`} />
       </label>
-      <p className="text-xs text-slate-600">L'IA reformule le profil et ordonne les compétences déjà présentes. Rien n'est inventé, l'original reste intact.</p>
+      <p className="text-xs text-slate-600">L'IA reformule le profil et les puces d'expérience avec les mots de l'offre, et ordonne les compétences déjà présentes. Rien n'est inventé, l'original reste intact.</p>
       <button type="button" disabled={busy} onClick={() => void run()}
         className="self-start rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800 disabled:opacity-50">
         {busy ? 'Adaptation…' : 'Adapter le CV'}
@@ -89,7 +95,7 @@ export function TailorPanel({ cvId, onOpen, onClose }: Props) {
           <p className="font-semibold">Avant : {outcome.before} % → Après : {outcome.after} %</p>
           {outcome.missing.length > 0 ? (
             <div>
-              <p>Mots-clés de l'offre absents du CV (à ajouter seulement s'ils sont vrais) :</p>
+              <p>Mots-clés de l'offre absents du CV. À ajouter seulement si le client a vraiment cette compétence :</p>
               <ul className="mt-1 flex flex-wrap gap-1">
                 {outcome.missing.map((k) => <li key={k} className="rounded bg-white px-2 py-0.5 text-slate-800 ring-1 ring-slate-300">{k}</li>)}
               </ul>

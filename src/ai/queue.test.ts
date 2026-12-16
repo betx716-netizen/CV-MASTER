@@ -53,7 +53,7 @@ describe('flushQueue — résultats rephrase / tailor', () => {
     await flushQueue()
     const [v1, v2] = await listVersions('c1')
     expect(v1.skills).toEqual(['Excel', 'Accueil'])
-    expect(v2).toMatchObject({ label: 'Adapté (IA)', profile: 'Caissière fiable', skills: ['Accueil'] })
+    expect(v2).toMatchObject({ label: 'Adapté (IA)', profile: 'Caissière fiable', skills: ['Accueil', 'Excel'] })
   })
 
   it('tailor_to_offer : le titre de l’offre donne le libellé « Adapté : titre »', async () => {

@@ -51,7 +51,7 @@ describe('validateOutput', () => {
     const offer = 'Nous cherchons une caissière : accueil client, maîtrise d’Excel, gestion de caisse.'
     expect(offerText('tailor_to_offer', { cv: {}, offer })).toBe(offer)
     const okOut = { keywords: ['accueil client', 'Excel', 'gestion de caisse'], cv: { profile: 'p', skills: ['accueil client', 'Excel'] } }
-    expect(validateOutput('tailor_to_offer', okOut, cvSkills, offer)).toEqual({ ok: true, value: okOut })
+    expect(validateOutput('tailor_to_offer', okOut, cvSkills, offer)).toEqual({ ok: true, value: { ...okOut, cv: { ...okOut.cv, experiences: [] } } })
     const bad = { keywords: ['Excel'], cv: { profile: 'p', skills: ['Python'] } }
     expect(validateOutput('tailor_to_offer', bad, cvSkills, offer).ok).toBe(false)
     expect(validateOutput('tailor_to_offer', { profile: 'p', skills: ['Excel'] }, cvSkills, offer).ok).toBe(false)
@@ -59,8 +59,42 @@ describe('validateOutput', () => {
   it('tailor_to_offer : mots-clés absents de l’offre écartés ; aucun mot-clé valable = refus', () => {
     const offer = 'Caissière, accueil client'
     const out = { keywords: ['accueil client', 'Python'], cv: { profile: 'p', skills: [] } }
-    expect(validateOutput('tailor_to_offer', out, '', offer)).toEqual({ ok: true, value: { keywords: ['accueil client'], cv: { profile: 'p', skills: [] } } })
+    expect(validateOutput('tailor_to_offer', out, '', offer)).toEqual({ ok: true, value: { keywords: ['accueil client'], cv: { profile: 'p', skills: [], experiences: [] } } })
     expect(validateOutput('tailor_to_offer', { ...out, keywords: ['Python'] }, '', offer).ok).toBe(false)
+  })
+  describe('tailor_to_offer : expériences et anti-invention', () => {
+    const cv = {
+      profile: 'Caissière organisée',
+      skills: ['Excel'],
+      experiences: [{ id: 'e1', role: 'Caissière', company: 'Prosuma', city: '', start: '2019', end: null, bullets: ['Tenue de la caisse', 'Accueil des clients'] }],
+    }
+    const offer = 'Caissière : Excel, Python, gestion de caisse'
+    const run = (out: unknown) => validateOutput('tailor_to_offer', out, 'Excel', offer, cv)
+    const base = { keywords: ['Excel', 'Python', 'gestion de caisse'] }
+
+    it('Python dans l’offre mais pas dans le CV : profil inventé = profil d’origine', () => {
+      const r = run({ ...base, cv: { profile: 'Experte Excel et Python', skills: ['Excel'] } })
+      expect(r).toMatchObject({ ok: true, value: { cv: { profile: 'Caissière organisée' } } })
+    })
+    it('profil fidèle conservé ; terme déjà présent dans le CV accepté', () => {
+      const r = run({ ...base, cv: { profile: 'Caissière organisée, maîtrise Excel', skills: ['Excel'] } })
+      expect(r).toMatchObject({ ok: true, value: { cv: { profile: 'Caissière organisée, maîtrise Excel' } } })
+    })
+    it('puces réécrites acceptées (même id, moins ou autant de puces) ; puce inventée = puces d’origine', () => {
+      const ok = run({ ...base, cv: { profile: 'p', skills: [], experiences: [{ id: 'e1', bullets: ['Tenue de la caisse avec Excel'] }] } })
+      expect(ok).toMatchObject({ ok: true, value: { cv: { experiences: [{ id: 'e1', bullets: ['Tenue de la caisse avec Excel'] }] } } })
+      const bad = run({ ...base, cv: { profile: 'p', skills: [], experiences: [{ id: 'e1', bullets: ['Scripts Python pour la caisse'] }] } })
+      expect(bad).toMatchObject({ ok: true, value: { cv: { experiences: [] } } })
+    })
+    it('refus : id inconnu, plus de puces, rôle/entreprise/dates modifiés', () => {
+      const exp = (e: object) => run({ ...base, cv: { profile: 'p', skills: [], experiences: [e] } }).ok
+      expect(exp({ id: 'zz', bullets: [] })).toBe(false)
+      expect(exp({ id: 'e1', bullets: ['a', 'b', 'c'] })).toBe(false)
+      expect(exp({ id: 'e1', role: 'Directrice', bullets: ['a'] })).toBe(false)
+      expect(exp({ id: 'e1', company: 'Autre', bullets: ['a'] })).toBe(false)
+      expect(exp({ id: 'e1', end: '2023', bullets: ['a'] })).toBe(false)
+      expect(exp({ id: 'e1', role: 'Caissière', start: '2019', bullets: ['a'] })).toBe(true)
+    })
   })
   it('rephrase : renvoie le texte', () => {
     expect(validateOutput('rephrase', '{"text":"Gestion de la caisse"}', 'caisse')).toEqual({ ok: true, value: { text: 'Gestion de la caisse' } })
