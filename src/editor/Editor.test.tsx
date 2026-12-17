@@ -9,7 +9,6 @@ import { saveAccount } from '../account/subscription'
 import { Editor, HIGHLIGHT_MS } from './Editor'
 import * as pdf from '../export/exportPdf'
 import * as cvs from '../store/cvs'
-import * as photo from './photo'
 
 afterEach(() => {
   cleanup()
@@ -258,14 +257,61 @@ describe('Editor — versions et adaptation à une offre', () => {
     expect(document.querySelector('[data-testid="apercu"] .a4-page.paper-a3')).toBeTruthy()
   })
 
-  it('photo : ajouter (réduite, JPEG) puis retirer', async () => {
-    const cv = await openEditor()
-    vi.spyOn(photo, 'readPhoto').mockResolvedValue('data:image/jpeg;base64,AAAA')
-    const file = new File(['x'], 'moi.png', { type: 'image/png' })
-    fireEvent.change(screen.getByLabelText('Choisir une photo'), { target: { files: [file] } })
-    await waitFor(async () => expect((await getCV(cv.id))?.identity.photo).toBe('data:image/jpeg;base64,AAAA'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
-    await waitFor(async () => expect((await getCV(cv.id))?.identity.photo).toBeNull())
-    expect(screen.getByRole('button', { name: 'Ajouter une photo' })).toBeTruthy()
+  describe('photo : recadrage', () => {
+    const stubBrowser = () => {
+      vi.stubGlobal('createImageBitmap', vi.fn(async () => ({ width: 800, height: 600, close: vi.fn() })))
+      URL.createObjectURL = vi.fn(() => 'blob:x')
+      URL.revokeObjectURL = vi.fn()
+      const draw = vi.fn()
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect: vi.fn(), drawImage: draw } as unknown as CanvasRenderingContext2D)
+      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,AAAA')
+      return draw
+    }
+    const choose = () => fireEvent.change(screen.getByLabelText('Choisir une photo'), { target: { files: [new File(['x'], 'moi.png', { type: 'image/png' })] } })
+
+    it('choisir un fichier ouvre la fenêtre ; Valider stocke un JPEG carré ; Retirer', async () => {
+      const draw = stubBrowser()
+      const cv = await openEditor()
+      choose()
+      expect(await screen.findByRole('dialog', { name: 'Recadrer la photo' })).toBeTruthy()
+      const valider = screen.getByRole('button', { name: 'Valider' })
+      await waitFor(() => expect((valider as HTMLButtonElement).disabled).toBe(false))
+      fireEvent.click(valider)
+      await waitFor(async () => expect((await getCV(cv.id))?.identity.photo).toBe('data:image/jpeg;base64,AAAA'))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      // zone source carrée de 600 px (petit côté de 800×600) vers un canvas 600×600
+      expect(draw.mock.calls[0].slice(1)).toEqual([100, 0, 600, 600, 0, 0, 600, 600])
+      fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+      await waitFor(async () => expect((await getCV(cv.id))?.identity.photo).toBeNull())
+      expect(screen.getByRole('button', { name: 'Ajouter une photo' })).toBeTruthy()
+    })
+
+    it('Annuler (ou Échap) laisse la photo inchangée', async () => {
+      stubBrowser()
+      const cv = await openEditor()
+      choose()
+      fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect((await getCV(cv.id))?.identity.photo ?? null).toBeNull()
+      choose()
+      fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect((await getCV(cv.id))?.identity.photo ?? null).toBeNull()
+    })
+
+    it('Recadrer rouvre la fenêtre sur une photo existante ; Entrée valide', async () => {
+      stubBrowser()
+      const cv = await openEditor()
+      choose()
+      fireEvent.click(await screen.findByRole('button', { name: 'Valider' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Recadrer' }))
+      const dialog = await screen.findByRole('dialog')
+      fireEvent.keyDown(dialog, { key: '+' })
+      expect(screen.getByText('1.1×')).toBeTruthy()
+      await waitFor(() => expect((screen.getByRole('button', { name: 'Valider' }) as HTMLButtonElement).disabled).toBe(false))
+      fireEvent.keyDown(dialog, { key: 'Enter' })
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await waitFor(async () => expect((await getCV(cv.id))?.identity.photo).toBe('data:image/jpeg;base64,AAAA'))
+    })
   })
 })
