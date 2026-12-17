@@ -5,6 +5,7 @@ import { useAccount } from '../account/AccountContext'
 import { useCallback, useDeferredValue, useMemo, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { CV, PaperSize } from '../domain/cv'
 import { exportPdf } from '../export/exportPdf'
+import { ShareMenu } from '../export/ShareMenu'
 import { getCV, listVersions, saveCV } from '../store/cvs'
 import { TailorPanel } from '../tailor/TailorPanel'
 import { SECTION_TITLES, type TitledSection } from '../templates/ats'
@@ -47,7 +48,7 @@ type Props = {
 
 /** Formulaire à gauche, aperçu A4 en direct à droite, sauvegarde automatique. */
 export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }: Props) {
-  const { aiEnabled, aiOffReason } = useAccount()
+  const { aiEnabled, aiOffReason, subscription } = useAccount()
   const [cv, setCv] = useState<CV | null>(null)
   const [missing, setMissing] = useState(false)
   const [status, setStatus] = useState<SaveStatus>('saved')
@@ -276,8 +277,9 @@ export function Editor({ cvId, onBack, onGuided, onImport, onOpenCv, highlight }
             <AccountBar />
             <button type="button" onClick={() => exportPdf(cv)} disabled={showsExample(cv)}
               title={showsExample(cv) ? 'Remplissez le CV avant d\'imprimer' : 'Ctrl+P · Ctrl+S'} className={`${btnGold} ml-1 disabled:cursor-not-allowed disabled:opacity-50`}>
-              <Printer size={16} aria-hidden="true" />Imprimer / PDF
+              <Printer size={16} aria-hidden="true" />Imprimer
             </button>
+            <ShareMenu cv={cv} disabled={showsExample(cv)} cyberName={subscription?.cyberName} />
           </div>
         </div>
         <div className="flex items-center gap-2 border-t border-white/5 px-4 py-2">
