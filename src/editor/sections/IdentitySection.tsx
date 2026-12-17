@@ -1,21 +1,19 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import type { Identity } from '../../domain/cv'
-import { readPhoto } from '../photo'
+const CropModal = lazy(() => import('../CropModal'))
 import { Field, Section } from './Field'
 
 export function IdentitySection({ value, onChange }: { value: Identity; onChange: (v: Identity) => void }) {
   const set = (k: keyof Identity) => (v: string) => onChange({ ...value, [k]: v })
   const fileRef = useRef<HTMLInputElement>(null)
-  const [photoError, setPhotoError] = useState(false)
+  const [crop, setCrop] = useState<Blob | string | null>(null)
+  // Image d'origine choisie pendant cette session (non stockée) : permet de recadrer sans perte.
+  const original = useRef<Blob | null>(null)
 
-  const pick = async (file: File | undefined) => {
+  const pick = (file: File | undefined) => {
     if (!file) return
-    setPhotoError(false)
-    try {
-      onChange({ ...value, photo: await readPhoto(file) })
-    } catch {
-      setPhotoError(true)
-    }
+    original.current = file
+    setCrop(file)
   }
 
   return (
@@ -31,20 +29,31 @@ export function IdentitySection({ value, onChange }: { value: Identity; onChange
         <div className="col-span-2 flex items-center gap-3">
           {value.photo && <img src={value.photo} alt="Photo du CV" className="h-14 w-14 rounded-2xl ring-2 ring-[#C9A84C]/40 object-cover" />}
           <input ref={fileRef} type="file" accept="image/*" aria-label="Choisir une photo" className="hidden"
-            onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+            onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
           <button type="button" onClick={() => fileRef.current?.click()}
             className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:border-[#C9A84C]">
             {value.photo ? 'Changer la photo' : 'Ajouter une photo'}
           </button>
           {value.photo && (
-            <button type="button" onClick={() => onChange({ ...value, photo: null })}
+            <button type="button" onClick={() => setCrop(original.current ?? value.photo)}
+              className="rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-bold text-stone-700 transition hover:border-[#C9A84C]">
+              Recadrer
+            </button>
+          )}
+          {value.photo && (
+            <button type="button" onClick={() => { original.current = null; onChange({ ...value, photo: null }) }}
               className="rounded-md px-3 py-1.5 text-sm text-red-700 hover:bg-red-50">
               Retirer
             </button>
           )}
-          {photoError && <span role="alert" className="text-xs text-red-600">Photo illisible, essayez une autre image.</span>}
         </div>
       </div>
+      {crop && (
+        <Suspense fallback={null}>
+          <CropModal source={crop} onCancel={() => setCrop(null)}
+            onConfirm={(photo) => { onChange({ ...value, photo }); setCrop(null) }} />
+        </Suspense>
+      )}
     </Section>
   )
 }
