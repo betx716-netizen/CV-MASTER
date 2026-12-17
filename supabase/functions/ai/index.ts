@@ -15,15 +15,15 @@ const json = (body: unknown, status = 200) =>
 
 /** Appel Gemini (generateContent, JSON strict). Lève si la réponse est absente ou invalide : runAfterConsume rend alors l'unité. */
 export async function callGemini(action: AiAction, input: unknown): Promise<unknown> {
-  const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-2.5-flash'
+  const model = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite'
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': Deno.env.get('GEMINI_API_KEY')! },
     body: JSON.stringify(buildGeminiBody(action, input)),
   })
-  if (!res.ok) throw new Error(`gemini ${res.status}`)
+  if (!res.ok) { console.error('gemini http', res.status, (await res.text()).slice(0, 300)); throw new Error(`gemini ${res.status}`) }
   const checked = validateOutput(action, geminiText(await res.json()), sourceText(action, input), offerText(action, input), originalCv(action, input))
-  if (!checked.ok) throw new Error(checked.error)
+  if (!checked.ok) { console.error('validation', action, checked.error); throw new Error(checked.error) }
   return checked.value
 }
 
