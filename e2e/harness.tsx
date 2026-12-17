@@ -1,6 +1,7 @@
 // Page de test : rend le CV de démonstration avec le modèle passé en paramètre (?template=…&photo=1&long=1).
 import { createRoot } from 'react-dom/client'
 import { CvDocument } from '../src/templates/CvDocument'
+import { ShareMenu } from '../src/export/ShareMenu'
 import { demoCV } from '../src/templates/demo'
 
 const params = new URLSearchParams(location.search)
@@ -46,4 +47,9 @@ if (kase === 'skills') {
   cv.languages = Array.from({ length: 6 }, (_, i) => ({ name: `Langue ${i + 1}`, level: 'courant' }))
   cv.interests = Array.from({ length: 8 }, (_, i) => `Loisir ${i + 1}`)
 }
-createRoot(document.getElementById('root')!).render(<CvDocument cv={cv} fitOnePage={params.get('fit') === '1'} />)
+createRoot(document.getElementById('root')!).render(
+  <>
+    {params.get('share') === '1' && <ShareMenu cv={cv} disabled={false} />}
+    <CvDocument cv={cv} fitOnePage={params.get('fit') === '1'} />
+  </>,
+)
